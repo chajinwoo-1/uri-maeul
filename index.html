@@ -194,7 +194,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='6';
+const VER='7';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -856,7 +856,7 @@ function hallBlocked(id,wx,wz,y){const h=hallLocal(id,wx,wz);if(!h)return true;c
   if(ax<H.hw-H.t&&az<H.hd-H.t){                           // 건물 안
     if(H.st){
       if(inStair(H,lx,lz)&&stairH(H,lz)>y+.6)return true;   // 계단 옆면
-      if(y>H.FH-.5&&lx<=H.st.x0+.02&&lx>H.st.x0-.6&&lz>H.st.z1&&lz<H.st.z0+.3)return true;   // 2층 난간
+      if(y>H.FH-.5&&lx<=H.st.x0-.02&&lx>H.st.x0-.4&&lz>H.st.z1&&lz<H.st.z0+.3)return true;   // 2층 난간
     }
     return false}
   if(lz>0&&ax<.5&&y<.5)return !doorOpen[id];              // 문
@@ -869,6 +869,9 @@ function groundAt(wx,wz,y){const id=itemAt(wx,wz);if(!id||!objs[id])return 0;con
 const RAD=.28;
 const blockedAt=(x,z,y,r=RAD)=>solidAt(x-r,z-r,y)||solidAt(x+r,z-r,y)||solidAt(x-r,z+r,y)||solidAt(x+r,z+r,y);
 const blocked=(x,z)=>blockedAt(x,z,me.y);
+// 벽에 끼었을 때는 덜 끼는 쪽으로만 움직여요 (벽을 뚫고 나가지 않게)
+const hitN=(x,z,y,r=RAD)=>(solidAt(x-r,z-r,y)?1:0)+(solidAt(x+r,z-r,y)?1:0)+(solidAt(x-r,z+r,y)?1:0)+(solidAt(x+r,z+r,y)?1:0);
+function canStep(x0,z0,x1,z1,y=me.y,r=RAD){const n=hitN(x1,z1,y,r);if(!n)return true;const c=hitN(x0,z0,y,r);return c>0&&n<=c}
 // 건물 안에 들어가면 그 층 천장 등이 켜져요 (빛 하나를 옮겨 씀)
 const roomLight=new THREE.PointLight(0xffe2b0,0,10,1.2);scene.add(roomLight);
 function updateRoomLight(){let on=0;const id=itemAt(me.x,me.z);if(id&&CK[W.items[id][0]].enter){const h=hallLocal(id,me.x,me.z);if(h&&Math.abs(h[0])<h[2].hw&&Math.abs(h[1])<h[2].hd){objs[id].userData.inner.localToWorld(roomLight.position.set(0,(me.y>1.5?h[2].FH:0)+2.3,0));on=1}}roomLight.intensity+=(on*14-roomLight.intensity)*.2}
@@ -1221,7 +1224,7 @@ function dropOther(id){const o=others[id];if(!o)return;scene.remove(o.av);delete
 
 // 방장: 마을 상태를 갖고 있고, 짓기·캐기·사고팔기·몬스터를 판정합니다
 const minedAt={};   // 방장만: q -> {블록번호: 캔 시각}
-const msim={};let mNext=1,lastMonPub=0,lastSpawn=0;
+const msim={};const SEE_R=10,LOSE_R=18;let mNext=1,lastMonPub=0,lastSpawn=0;
 const drops={};let dNext=1;
 function hostStart(c,world){
   isHost=true;code=c;W=world;W.ver=VER;W.rocks=W.rocks||{};W.pl=W.pl||{};
@@ -1252,7 +1255,8 @@ function respawnTick(){
 }
 function players(){const a=[{id:MYID,x:me.x,z:me.z,y:me.y,hp:me.hp}];for(const id in others){const o=others[id];a.push({id,x:o.tx??o.x,z:o.tz??o.z,y:o.ty||0,hp:o.hp??MAXHP})}return a.filter(p=>p.hp>0)}
 const monBlocked=(x,z)=>Math.abs(x)>HALF-1||Math.abs(z)>HALF-1||blockedAt(x,z,0,.33);
-function tryMove(m,dx,dz){let moved=false;if(!monBlocked(m.x+dx,m.z)){m.x+=dx;moved=true}if(!monBlocked(m.x,m.z+dz)){m.z+=dz;moved=true}return moved}
+function tryMove(m,dx,dz){let moved=false;const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.06));
+  for(let i=0;i<n;i++){if(!monBlocked(m.x+dx/n,m.z)){m.x+=dx/n;moved=true}if(!monBlocked(m.x,m.z+dz/n)){m.z+=dz/n;moved=true}}return moved}
 function monTick(){
   if(!W)return;const now=Date.now(),ps=players();let ch=false;
   if(isDay()){for(const id in msim){delete msim[id];ch=true}}
@@ -1267,7 +1271,8 @@ function monTick(){
   }
   for(const id in msim){const m=msim[id],D=MONS[m.t];m.cd-=.1;
     if(m.kx||m.kz){tryMove(m,m.kx*.35,m.kz*.35);m.kx*=.55;m.kz*=.55;if(Math.abs(m.kx)+Math.abs(m.kz)<.05)m.kx=m.kz=0;continue}
-    let best=null,bd=24;for(const p of ps){if(p.y>1.6)continue;const d=Math.hypot(p.x-m.x,p.z-m.z);if(d<bd){bd=d;best=p}}
+    let best=null,bd=Infinity;for(const p of ps){if(p.y>1.6)continue;const d=Math.hypot(p.x-m.x,p.z-m.z);const lim=p.id===m.tg?LOSE_R:SEE_R;if(d<lim&&d<bd){bd=d;best=p}}
+    if(best&&best.id!==m.tg){m.tg=best.id;m.alert=now}if(!best)m.tg=null;
     if(best){const dx=best.x-m.x,dz=best.z-m.z;m.ry=Math.atan2(dx,dz);
       if(bd>1.05){const s=D.sp*.1;if(!tryMove(m,dx/bd*s,dz/bd*s)){const side=(id.charCodeAt(1)%2?1:-1);tryMove(m,-dz/bd*s*side,dx/bd*s*side)}}
       if(bd<1.45&&m.cd<=0){m.cd=1.4;if(best.id===MYID)hurtMe(D.dmg,m.x,m.z);else pub(TP+code+'/c/'+best.id,{t:'hurt',d:D.dmg,x:m.x,z:m.z})}}
@@ -1471,8 +1476,11 @@ function frame(){
     if(moving){
       const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
       let mx=fx*f+rx*r,mz=fz*f+rz*r;const l=Math.hypot(mx,mz);const sp=(keys.has('ShiftLeft')||keys.has('ShiftRight')?8.5:5)*dt;mx=mx/l*sp;mz=mz/l*sp;
-      const nx=clamp(me.x+mx,-HALF+.5,HALF-.5),nz=clamp(me.z+mz,-HALF+.5,HALF-.5);const stuck=blocked(me.x,me.z);
-      if(stuck||!blocked(nx,me.z))me.x=nx;if(stuck||!blocked(me.x,nz))me.z=nz;
+      const nst=Math.max(1,Math.ceil(Math.hypot(mx,mz)/.05));
+      for(let i=0;i<nst;i++){
+        const nx=clamp(me.x+mx/nst,-HALF+.5,HALF-.5);if(canStep(me.x,me.z,nx,me.z))me.x=nx;
+        const nz=clamp(me.z+mz/nst,-HALF+.5,HALF-.5);if(canStep(me.x,me.z,me.x,nz))me.z=nz;
+      }
     }
     const fl=groundAt(me.x,me.z,me.y);
     if(me.y<fl){me.y=fl;me.vy=Math.max(0,me.vy)}
