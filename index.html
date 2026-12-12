@@ -206,7 +206,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='29';
+const VER='30';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -786,7 +786,13 @@ function buildScaffold(g,w,d){const lg=MT('log');bx(g,w-.2,.06,d-.2,MT('sand'),0
   for(const y of[1.3,2.6,3.9]){bx(g,w-.3,.12,.12,lg,0,y,d/2-.2);bx(g,w-.3,.12,.12,lg,0,y,-d/2+.2);bx(g,.12,.12,d-.3,lg,w/2-.2,y,0);bx(g,.12,.12,d-.3,lg,-w/2+.2,y,0)}
   bx(g,w*.55,1.4,d*.55,MT('bricks'),0,0,0);bx(g,1,1,1,MT('planks'),w/4,0,d/4);bx(g,.8,.8,.8,MT('planks'),w/4+.2,1,d/4-.1)}
 function fineBase(x,z,lvl){if(!lvl)return 0;const i=hallOf(occ[Math.floor(z/T)*N+Math.floor(x/T)]);return i?i.userData.hall.FH:0}
-function placeGroup(g,c,x,z,r,lvl=0){const [fw,fd]=foot(c,r),S=c.fine?1:T;g.position.set((x+fw/2)*S-HALF,c.fine?fineBase(x,z,lvl)+(c.tile?.05:.08):0,(z+fd/2)*S-HALF);g.updateMatrixWorld(true)}
+function placeGroup(g,c,x,z,r,lvl=0){const [fw,fd]=foot(c,r),S=c.fine?1:T;g.position.set((x+fw/2)*S-HALF,c.fine?fineBase(x,z,lvl)+(c.tile?.05:.08):0,(z+fd/2)*S-HALF);g.updateMatrixWorld(true);if(c.fine&&!c.tile)fineNudge(g,fw,fd)}
+// 벽·모서리 기둥 옆에 놓은 가구는 벽에 묻히지 않게 살짝 안쪽으로 밀어요
+function fineNudge(g,fw,fd){const wx=g.position.x,wz=g.position.z,bid=occ[tileOf(wz)*N+tileOf(wx)];if(!bid||!CK[W.items[bid]?.[0]]?.enter)return;const i=hallOf(bid);if(!i)return;
+  const p=i.worldToLocal(new THREE.Vector3(wx,0,wz)),H=i.userData.hall,odd=Math.round(Math.abs(i.rotation.y)/(Math.PI/2))%2===1,ex=(odd?fd:fw)/2*.97,ez=(odd?fw:fd)/2*.97;
+  let lx=H.hw-H.t-.02,lz=H.hd-H.t-.02;const nearX=Math.abs(p.x)+ex>lx-.15,nearZ=Math.abs(p.z)+ez>lz-.15;if(nearX&&nearZ){lx=Math.min(lx,H.hw-.27);lz=Math.min(lz,H.hd-.27)}
+  const nx=Math.abs(p.x)+ex>lx?Math.sign(p.x)*Math.max(0,lx-ex):p.x,nz=Math.abs(p.z)+ez>lz?Math.sign(p.z)*Math.max(0,lz-ez):p.z;if(nx===p.x&&nz===p.z)return;
+  const w=i.localToWorld(new THREE.Vector3(nx,0,nz));g.position.x=w.x;g.position.z=w.z;g.updateMatrixWorld(true)}
 function addObj(id){
   const it=W.items[id];const [k,x,z,r]=it;const c=CK[k];if(!c)return;const [fw,fd]=foot(c,r);const lvl=c.fine?(it[5]|0):0;
   if(c.fine){const L=layerOf(c,lvl);for(let i=0;i<fw;i++)for(let j=0;j<fd;j++)L[(z+j)*NF+x+i]=+id}
