@@ -195,7 +195,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='18';
+const VER='19';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -949,11 +949,13 @@ function groundAt(wx,wz,y){const id=itemAt(wx,wz);if(!id||!objs[id])return 0;con
     let s=0;if(inStair(H,lx,lz)){const sh=stairH(H,lz);if(sh<=y+.6)s=sh}if(!inHole(H,lx,lz)&&H.FH<=y+.6)s=Math.max(s,H.FH);return s}
   return 0}
 const RAD=.28;
-const blockedAt=(x,z,y,r=RAD)=>solidAt(x-r,z-r,y)||solidAt(x+r,z-r,y)||solidAt(x-r,z+r,y)||solidAt(x+r,z+r,y);
+// 몸 둘레를 0.12m 간격으로 촘촘히 살펴요 (얇은 벽이 몸 가운데로 들어오지 않게)
+const probeOfs=r=>{const k=Math.max(2,Math.ceil(2*r/.12)),a=[];for(let i=0;i<=k;i++)a.push(-r+2*r*i/k);return a};const PROBE={};const probes=r=>PROBE[r]||(PROBE[r]=probeOfs(r));
+const blockedAt=(x,z,y,r=RAD)=>{const o=probes(r);for(const a of o)for(const b of o)if(solidAt(x+a,z+b,y))return true;return false};
 const blocked=(x,z)=>blockedAt(x,z,me.y);
-// 벽에 끼었을 때는 덜 끼는 쪽으로만 움직여요 (벽을 뚫고 나가지 않게)
-const hitN=(x,z,y,r=RAD)=>(solidAt(x-r,z-r,y)?1:0)+(solidAt(x+r,z-r,y)?1:0)+(solidAt(x-r,z+r,y)?1:0)+(solidAt(x+r,z+r,y)?1:0);
-function canStep(x0,z0,x1,z1,y=me.y,r=RAD){const n=hitN(x1,z1,y,r);if(!n)return true;const c=hitN(x0,z0,y,r);return c>0&&n<=c}
+// 빈 곳에서 벽 안으로는 못 들어가요 (촘촘히 살펴서 얇은 벽도 막아요)
+const hitN=(x,z,y,r=RAD)=>{const o=probes(r);let n=0;for(const a of o)for(const b of o)if(solidAt(x+a,z+b,y))n++;return n};
+function canStep(x0,z0,x1,z1,y=me.y,r=RAD){if(!blockedAt(x1,z1,y,r))return true;return blockedAt(x0,z0,y,r)}   // 이미 끼어 있으면 자유롭게 빠져나와요
 // 건물 안에 들어가면 그 층 천장 등이 켜져요 (빛 하나를 옮겨 씀)
 const roomLight=new THREE.PointLight(0xffe2b0,0,10,1.2);scene.add(roomLight);
 function updateRoomLight(){let on=0;const id=itemAt(me.x,me.z);if(id&&CK[W.items[id][0]].enter){const h=hallLocal(id,me.x,me.z);if(h&&Math.abs(h[0])<h[2].hw&&Math.abs(h[1])<h[2].hd){objs[id].userData.inner.localToWorld(roomLight.position.set(0,(me.y>1.5?h[2].FH:0)+2.3,0));on=1}}roomLight.intensity+=(on*14-roomLight.intensity)*.2}
@@ -1057,7 +1059,7 @@ function eat(){const d=itemDef(heldK());if(!d||!d.food)return false;if(me.hp>=MA
 // ---------- 1인칭 조작 ----------
 const keys=new Set();
 let yaw=Math.PI,pitch=-.1;
-let hover=null,rot=0,lmb=false,rmb=false,lastPaint='',rdrag=null,lockFailed=false,toolK=null,winKind=null;
+let camY=null,hover=null,rot=0,lmb=false,rmb=false,lastPaint='',rdrag=null,lockFailed=false,toolK=null,winKind=null;
 const ray=new THREE.Raycaster(),plane=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3(),CENTER=new THREE.Vector2(0,0);
 const typing=()=>document.activeElement&&document.activeElement.tagName==='INPUT';
 const cv=renderer.domElement;
@@ -1696,7 +1698,9 @@ function frame(){
     me.onGround=me.y<=fl+.001;
     me.ry=yaw+Math.PI;
     bobT=moving&&me.onGround?bobT+dt*(keys.has('ShiftLeft')?13:9):bobT*.9;
-    camera.position.set(me.x,EYE+me.y+Math.abs(Math.sin(bobT))*.06,me.z);camera.rotation.set(pitch,yaw,0);
+    // 눈높이는 부드럽게 따라가요 (계단·턱에서 화면이 툭툭 튀지 않게), 걸을 때 흔들림은 아주 작게
+    if(camY==null||Math.abs(me.y-camY)>1.2||!me.onGround)camY=me.y;else camY+=(me.y-camY)*Math.min(1,dt*14);
+    camera.position.set(me.x,EYE+camY+(1-Math.cos(bobT*2))*.008,me.z);camera.rotation.set(pitch,yaw,0);
     camera.updateMatrixWorld();
     // 하트가 조금씩 차요
     if(!dead&&me.hp<MAXHP&&now-lastHurt>6000&&now-lastRegen>2500){lastRegen=now;me.hp++;renderHearts()}
@@ -1777,7 +1781,7 @@ function frame(){
   renderer.render(scene,camera);
 }
 frame();
-window.__um={aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
+window.__um={hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
 </script>
 </body>
 </html>
