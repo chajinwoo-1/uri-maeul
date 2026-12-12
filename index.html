@@ -201,7 +201,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='24';
+const VER='25';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -1480,6 +1480,10 @@ function respawnTick(){
 }
 function players(){const a=[{id:MYID,x:me.x,z:me.z,y:me.y,hp:me.hp}];for(const id in others){const o=others[id];a.push({id,x:o.tx??o.x,z:o.tz??o.z,y:o.ty||0,hp:o.hp??MAXHP})}return a.filter(p=>p.hp>0)}
 const monBlocked=(x,z)=>Math.abs(x)>HALF-1||Math.abs(z)>HALF-1||blockedAt(x,z,0,.33);
+function spawnOk(x,z){if(Math.abs(x)>HALF-3||Math.abs(z)>HALF-3||itemAt(x,z)||monBlocked(x,z))return false;
+  for(let i=0;i<8;i++){const a=i*Math.PI/4;for(const r of [.9,1.6]){const px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(monBlocked(px,pz))return false;const id=itemAt(px,pz);if(id&&isBld(CK[W.items[id][0]]))return false}}return true}
+// 어쩌다 벽·나무 속에 끼면 가까운 빈 곳으로 옮겨 줘요
+function unstick(m){if(!monBlocked(m.x,m.z))return true;for(const r of [.5,1,1.5,2.2,3,4])for(let i=0;i<12;i++){const a=i*Math.PI/6,x=m.x+Math.cos(a)*r,z=m.z+Math.sin(a)*r;if(!monBlocked(x,z)){m.x=x;m.z=z;m.kx=m.kz=0;return true}}return false}
 function tryMove(m,dx,dz){let moved=false;const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.06));
   for(let i=0;i<n;i++){if(!monBlocked(m.x+dx/n,m.z)){m.x+=dx/n;moved=true}if(!monBlocked(m.x,m.z+dz/n)){m.z+=dz/n;moved=true}}return moved}
 function monTick(){
@@ -1489,20 +1493,19 @@ function monTick(){
   for(const id in msim){const m=msim[id];if(MONS[m.t].animal&&!ps.some(q=>Math.hypot(q.x-m.x,q.z-m.z)<70)){delete msim[id];ch=true}}
   if(ps.length&&now-lastAni>4000&&nAni<Math.min(12,4+ps.length*2)){lastAni=now;const p=ps[Math.floor(Math.random()*ps.length)];
     for(let tr=0;tr<10;tr++){const a=Math.random()*Math.PI*2,d=14+Math.random()*18,x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;
-      if(Math.abs(x)>HALF-2||Math.abs(z)>HALF-2||itemAt(x,z)||monBlocked(x,z))continue;
+      if(!spawnOk(x,z))continue;
       const fx=Math.floor(x+HALF),fz=Math.floor(z+HALF);if(FL[0][0][fz*NF+fx]||FL[0][1][fz*NF+fx])continue;if(ps.some(q=>Math.hypot(q.x-x,q.z-z)<10))continue;
       const t=ANI_T[Math.floor(Math.random()*ANI_T.length)];msim['a'+(mNext++)]={t,x,z,ry:Math.random()*6,hp:MONS[t].hp,cd:0,kx:0,kz:0};ch=true;break}}
-  if(isDay()){for(const id in msim){if(!MONS[msim[id].t].animal){delete msim[id];ch=true}}}
+  if(isDay()){let k=0;for(const id in msim){if(!MONS[msim[id].t].animal){delete msim[id];ch=true;k++}}if(k)commit([],'☀️ 해가 떠서 몬스터들이 햇빛에 사라졌어요')}
   else if(isNight()&&ps.length&&now-lastSpawn>2500&&nMon<Math.min(14,3+ps.length*3)){
     lastSpawn=now;const p=ps[Math.floor(Math.random()*ps.length)];
     for(let tr=0;tr<10;tr++){const a=Math.random()*Math.PI*2,d=15+Math.random()*12,x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;
-      if(Math.abs(x)>HALF-2||Math.abs(z)>HALF-2)continue;
-      if(itemAt(x,z)||monBlocked(x,z))continue;                     // 건물·물건이 있는 칸(건물 안 포함)에는 안 생겨요
+      if(!spawnOk(x,z))continue;                     // 건물·물건이 있는 칸(건물 안 포함)에는 안 생겨요
       const fx=Math.floor(x+HALF),fz=Math.floor(z+HALF);if(FL[0][0][fz*NF+fx]||FL[0][1][fz*NF+fx])continue;
       if(ps.some(q=>Math.hypot(q.x-x,q.z-z)<12))continue;
       const t=MON_T[Math.floor(Math.random()*MON_T.length)];msim['m'+(mNext++)]={t,x,z,ry:0,hp:MONS[t].hp,cd:0,kx:0,kz:0};ch=true;break}
   }
-  for(const id in msim){const m=msim[id],D=MONS[m.t];m.cd-=.1;
+  for(const id in msim){const m=msim[id],D=MONS[m.t];m.cd-=.1;if(!unstick(m)){delete msim[id];ch=true;continue}
     if(m.kx||m.kz){tryMove(m,m.kx*.35,m.kz*.35);m.kx*=.55;m.kz*=.55;if(Math.abs(m.kx)+Math.abs(m.kz)<.05)m.kx=m.kz=0;continue}
     if(D.animal){   // 맞으면 반대쪽으로 달아나고, 아니면 느릿느릿 풀을 뜯으며 돌아다녀요
       if(m.flee>now){const q=m.fid&&ps.find(p=>p.id===m.fid);if(q&&!m.stuck){m.fx=q.x;m.fz=q.z}   // 쫓아오는 사람 반대쪽으로 달려요
