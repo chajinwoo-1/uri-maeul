@@ -201,7 +201,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='21';
+const VER='22';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -217,6 +217,7 @@ const CAT=[
   {k:'pine',n:'뾰족 나무',ic:'🌲',c:'길·자연',w:1,d:1,p:80},
   {k:'tree',n:'네모 나무',ic:'🌳',c:'길·자연',w:1,d:1,p:100},
   {k:'bush',n:'덤불',ic:'🌿',c:'길·자연',w:1,d:1,p:50},
+  {k:'campfire',n:'모닥불',ic:'🏕️',c:'길·자연',w:1,d:1,p:80},
   {k:'flower',n:'꽃밭',ic:'🌷',c:'길·자연',w:1,d:1,p:120},
   {k:'water',n:'강물',ic:'🌊',c:'길·자연',w:1,d:1,p:60,solid:1},
   {k:'pond',n:'연못',ic:'💧',c:'길·자연',w:2,d:2,p:400,solid:1},
@@ -333,10 +334,10 @@ const MONS=[
   {n:'거미',hp:18,sp:3.7,dmg:2,drop:'string'},
   {n:'해골',hp:21,sp:2.7,dmg:4,drop:'bone'},
   // 동물: 공격하지 않고, 맞으면 도망가요. 잡으면 고기가 나와요
-  {n:'돼지',hp:10,sp:1.5,animal:1,meat:'pork',mn:[1,3]},
-  {n:'소',hp:14,sp:1.3,animal:1,meat:'beef',mn:[1,3]},
-  {n:'닭',hp:4,sp:1.8,animal:1,meat:'chicken',mn:[1,2]},
-  {n:'양',hp:9,sp:1.4,animal:1,meat:'mutton',mn:[1,2]},
+  {n:'돼지',hp:22,sp:1.6,animal:1,meat:'pork',mn:[1,3]},
+  {n:'소',hp:30,sp:1.4,animal:1,meat:'beef',mn:[1,3]},
+  {n:'닭',hp:9,sp:2,animal:1,meat:'chicken',mn:[1,2]},
+  {n:'양',hp:20,sp:1.5,animal:1,meat:'mutton',mn:[1,2]},
 ];
 const MON_T=[0,1,2],ANI_T=[3,4,5,6];
 const MAXF=20;   // 배고픔 (닭다리 10개)
@@ -352,10 +353,14 @@ Object.assign(ITEMS,{
   flesh:{n:'썩은 살',ic:'🧟',stack:64,sell:15,col:0x8a5a3a},
   string:{n:'거미줄',ic:'🕸️',stack:64,sell:20,col:0xeeeeee},
   bone:{n:'뼈',ic:'🦴',stack:64,sell:25,col:0xf0ead8},
-  pork:{n:'돼지고기',ic:'🥓',stack:64,food:6,sell:15,col:0xf09aa0},
-  beef:{n:'소고기',ic:'🥩',stack:64,food:8,sell:20,col:0xb0403a},
-  chicken:{n:'닭고기',ic:'🍗',stack:64,food:4,sell:10,col:0xf2d0a0},
-  mutton:{n:'양고기',ic:'🍖',stack:64,food:6,sell:15,col:0xc0605a},
+  pork:{n:'날 돼지고기',ic:'🥓',stack:64,food:2,sell:15,col:0xf09aa0,raw:'cpork'},
+  beef:{n:'날 소고기',ic:'🥩',stack:64,food:3,sell:20,col:0xb0403a,raw:'cbeef'},
+  chicken:{n:'날 닭고기',ic:'🍗',stack:64,food:1,sell:10,col:0xf2d0a0,raw:'cchicken'},
+  mutton:{n:'날 양고기',ic:'🍖',stack:64,food:2,sell:15,col:0xc0605a,raw:'cmutton'},
+  cpork:{n:'구운 돼지고기',ic:'🥓',stack:64,food:8,sell:35,col:0xa0522d,cooked:1},
+  cbeef:{n:'스테이크',ic:'🥩',stack:64,food:10,sell:45,col:0x6b2e1a,cooked:1},
+  cchicken:{n:'구운 닭고기',ic:'🍗',stack:64,food:6,sell:25,col:0xc8843a,cooked:1},
+  cmutton:{n:'구운 양고기',ic:'🍖',stack:64,food:8,sell:35,col:0x8a3a28,cooked:1},
 });
 // 낚싯대: 좋을수록 귀한 물고기가 잘 물어요
 const RODS=[{n:'나무 낚싯대',c:0xa07a4a,cost:150,dur:80,luck:0},{n:'철 낚싯대',c:0xd6dadf,cost:1500,dur:200,luck:1},{n:'황금 낚싯대',c:0xf5c518,cost:6000,dur:400,luck:2}];
@@ -383,6 +388,7 @@ const FISH=[
 ];
 FISH.forEach((f,i)=>{f.rank=i;ITEMS[f.k]={n:f.n,ic:f.ic,stack:64,sell:f.sell,col:f.col,food:f.food,fish:1}});
 const isBld=c=>!!c&&c.c==='건물';
+function cookInfo(d){return d.raw?`날로 먹으면 배 ${d.food/2}칸 (가끔 배탈) · 🔥 모닥불에 구우면 ${ITEMS[d.raw].food/2}칸`:d.cooked?`배 ${d.food/2}칸 채워요`:''}
 function itemDef(k){
   if(!k||typeof k!=='string')return null;if(ITEMS[k])return ITEMS[k];
   if(k.startsWith('b:')){const c=CK[k.slice(2)];return isBld(c)?{n:c.n+' 의뢰서',ic:'📜',stack:1,permit:c.k,col:0xf2e6c8}:null}
@@ -474,6 +480,7 @@ const winMat=new THREE.MeshStandardMaterial({map:TX.glass,color:0x7fa6c4,emissiv
 const lampMat=new THREE.MeshStandardMaterial({map:TX.noise,color:0xfff3c4,emissive:0xffd070,emissiveIntensity:.3});
 const riverTex=(()=>{const c=document.createElement('canvas');c.width=c.height=16;const x=c.getContext('2d');const R=Math.random;for(let i=0;i<16;i++)for(let j=0;j<16;j++){x.fillStyle=['#d4d4d4','#cbcbcb','#d9d9d9','#c6c6c6'][R()*4|0];x.fillRect(i,j,1,1)}for(let n=0;n<10;n++){const i=R()*16|0,j=R()*16|0,l=2+(R()*4|0);for(let k=0;k<l;k++){x.fillStyle=k===0?'#eeeeee':'#ffffff';x.fillRect(i,(j+k)%16,1,1)}}const t=new THREE.CanvasTexture(c);t.magFilter=THREE.NearestFilter;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;return t})();
 const riverMat=new THREE.MeshStandardMaterial({map:riverTex,color:0x3f7fe0,roughness:.15,transparent:true,opacity:.86,emissive:0x0a2a60,emissiveIntensity:.35});
+const flameMat=new THREE.MeshStandardMaterial({color:0xff8a1a,emissive:0xff5a00,emissiveIntensity:1.2,transparent:true,opacity:.9}),flameMat2=new THREE.MeshStandardMaterial({color:0xffd23a,emissive:0xffb000,emissiveIntensity:1.3,transparent:true,opacity:.85});
 const waterMat=new THREE.MeshStandardMaterial({map:TX.noise,color:0x3f7fe0,roughness:.2,transparent:true,opacity:.85,emissive:0x0a2a60,emissiveIntensity:.35});
 const glassMat=new THREE.MeshStandardMaterial({map:TX.glass,color:0xffffff,roughness:.1,transparent:true,opacity:.55});
 const oreMat=ORES.map((o,i)=>new THREE.MeshStandardMaterial({map:TX.ore[i],roughness:.9,emissive:i===4?0x0a3a1a:0x000000}));
@@ -567,6 +574,8 @@ const B={
     [[1.9,.7,.9],[1.5,.7,1.6],[1.1,.6,2.3],[.6,.6,2.9]].forEach(([w,h,y])=>bx(g,w,h,w,lm,0,y,0))},
   tree(g,s){const k=.85+(s%4)*.08;g.scale.setScalar(k);bx(g,.5,2,.5,MT('log'),0,0,0);const lm=MT('leaves',pick([0xffffff,0xd8f0c0,0xc8e8a8],s));
     bx(g,2,1.3,2,lm,0,1.5,0);bx(g,1.2,.8,1.2,lm,0,2.8,0)},
+  campfire(g){const lg=MT('log',0x6a4a2a);bx(g,1.1,.18,.22,lg,0,0,-.2);bx(g,1.1,.18,.22,lg,0,0,.2);bx(g,.22,.18,1.1,lg,-.2,.18,0);bx(g,.22,.18,1.1,lg,.2,.18,0);
+    bx(g,.4,.5,.4,flameMat,0,.3,0,false);bx(g,.22,.75,.22,flameMat2,.05,.3,-.04,false);bx(g,.16,.4,.16,flameMat,-.14,.3,.12,false);for(const [x,z] of [[-.55,-.55],[.55,-.55],[-.55,.55],[.55,.55],[0,-.6],[0,.6],[-.6,0],[.6,0]])bx(g,.2,.14,.2,MT('cobble'),x,0,z)},
   bush(g,s){const lm=MT('leaves');bx(g,1,.8,1,lm,-.2,0,.1);bx(g,.7,.6,.7,lm,.35,0,-.25);if(s%2)bx(g,.2,.2,.2,0xff7aa8,.1,.8,.2)},
   flower(g,s){bx(g,1.8,.15,1.8,MT('grass'),0,0,0,false);const cs=[0xff5d7a,0xffd23f,0xffffff,0xb97cff,0xff8c42];for(let i=0;i<9;i++){const x=(i%3-1)*.55,z=(Math.floor(i/3)-1)*.55;bx(g,.08,.35,.08,0x3c8a3a,x,.15,z);bx(g,.24,.24,.24,cs[(i+s)%5],x,.5,z)}},
   pond(g){const st=MT('stone');bx(g,4,.2,.35,st,0,0,-1.83);bx(g,4,.2,.35,st,0,0,1.83);bx(g,.35,.2,3.3,st,-1.83,0,0);bx(g,.35,.2,3.3,st,1.83,0,0);bx(g,3.3,.12,3.3,waterMat,0,0,0,false);
@@ -951,7 +960,8 @@ function quarryBlocked(id,wx,wz,y){
 }
 function colOn(id,lx,lz,y){const col=QCOL[(Math.floor(lx)+.5)+','+(Math.floor(lz)+.5)];if(!col)return true;const st=W.rocks[id]||'';return col.some(i=>st[i]==='1'&&QB[i].y-.5<y+1.7&&QB[i].y+.5>y+.15)}
 function itemAt(wx,wz){const tx=tileOf(wx),tz=tileOf(wz);if(tx<0||tz<0||tx>=N||tz>=N)return 0;const id=occ[tz*N+tx];return id&&W.items[id]?id:0}
-function solidAt(wx,wz,y){const id=itemAt(wx,wz);if(!id)return false;const k=W.items[id][0];if(k==='quarry')return quarryBlocked(id,wx,wz,y);if(CK[k].enter)return hallBlocked(id,wx,wz,y);return !!CK[k].solid||!!objs[id]?.userData.scaf}
+function solidAt(wx,wz,y){const id=itemAt(wx,wz);if(!id)return false;const k=W.items[id][0];if(k==='quarry')return quarryBlocked(id,wx,wz,y);if(CK[k].enter)return hallBlocked(id,wx,wz,y);if(TREES.has(k)){const g=objs[id];if(!g||y>2.5)return false;return Math.abs(wx-g.position.x)<.32&&Math.abs(wz-g.position.z)<.32}   // 나무는 줄기만 막아요
+  return !!CK[k].solid||!!objs[id]?.userData.scaf}
 const doorOpen={};
 function hallBlocked(id,wx,wz,y){const h=hallLocal(id,wx,wz);if(!h)return true;const [lx,lz,H]=h,ax=Math.abs(lx),az=Math.abs(lz);
   if(ax>H.hw||az>H.hd)return false;                       // 건물 밖 (처마 아래)
@@ -1075,7 +1085,16 @@ function hurtMe(d,fx,fz){
 }
 function die(){dead=true;mining=null;lmb=rmb=false;keys.clear();$('dead').classList.remove('hide');beep(300,60,.6,'sawtooth',.08);
   setTimeout(()=>{me.x=1;me.z=3;me.y=0;me.vy=0;me.hp=MAXHP;food=MAXF;dead=false;renderHearts();renderHunger();$('dead').classList.add('hide')},3500)}
+const COOKERS=new Set(['campfire','stove','oven','fire']);
+function aimCooker(){const id=aimTake();return id&&W.items[id]&&COOKERS.has(W.items[id][0])?id:null}
+let cookT=0;
+function cook(){const s=held(),d=itemDef(s?.[0]);if(!d||!d.raw)return false;const cid=aimCooker();if(!cid)return false;
+  const now=performance.now();if(now-cookT<900)return true;cookT=now;
+  const c=ITEMS[d.raw];takeHeld(1);giveMe(d.raw,1,true);renderInv();saveInv();
+  const g=objs[cid];if(g)chipBurst(g.position.clone().setY(.9),0x999999,6);beep(180,140,.25,'sawtooth',.03);beep(900,600,.08,'square',.02,.15);
+  toast(`🔥 ${c.ic} ${c.n} 완성! (배 ${c.food/2}칸)`);return true}
 function eat(){const d=itemDef(heldK());if(!d||!d.food)return false;if(food>=MAXF-.5){toast('배가 불러요. 더 못 먹겠어요');return true}
+  if(d.raw&&Math.random()<.3){food=Math.min(MAXF,food+d.food);takeHeld(1);renderHunger();saveInv();hurtMe(1);toast(`🤢 날고기라 배가 아파요… 🔥 모닥불에 구워 먹어요`);return true}
   food=Math.min(MAXF,food+d.food);hungryWarn=false;takeHeld(1);renderHunger();saveInv();beep(520,300,.12,'square',.05);beep(420,260,.12,'square',.05,.12);toast(`${d.ic} ${d.n}을(를) 먹었어요 🍗+${d.food/2}`);return true}
 
 // ---------- 1인칭 조작 ----------
@@ -1171,6 +1190,7 @@ function useAction(){
   const u=aimUse();if(u){openWin(u);return}
   const bid=aimTake();if(bid&&W.items[bid]&&W.items[bid][0]==='bed'&&(sunS()<0||!toolK)){sleepNow();return}
   if(itemDef(heldK())?.rod!=null){castRod();return}
+  if(cook())return;
   if(eat())return;
   if(toolK){lastPaint='';doPlace(false);return}
 }
@@ -1218,7 +1238,7 @@ function openWin(kind){
 function closeWin(){if(!winKind)return;winKind=null;cursor=-1;$('invwin').classList.add('hide');$('shopwin').classList.add('hide');showLockHint();if(!lockFailed)lockMouse()}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeWin));
 function itemInfo(k){const d=itemDef(k),c=CK[k];
-  if(d.pick!=null)return`${ORES[d.pick].n}까지 캐요 · 더 빨리 캐요 · 내구도 ${d.dur}`;if(d.sword!=null)return`공격력 ${d.dmg} · 내구도 ${d.dur}`;if(d.axe!=null)return`나무를 ${Math.ceil(TREE_HP/d.pw)}번 때리면 넘어가요 · 공격력 ${d.dmg} · 내구도 ${d.dur}`;if(d.rod!=null)return`강가에서 낚시 · 귀한 물고기 확률 ${['보통','높음','아주 높음'][d.rod]} · 내구도 ${d.dur}`;if(d.food)return`먹으면 ❤ +${d.food/2}`;
+  if(d.pick!=null)return`${ORES[d.pick].n}까지 캐요 · 더 빨리 캐요 · 내구도 ${d.dur}`;if(d.sword!=null)return`공격력 ${d.dmg} · 내구도 ${d.dur}`;if(d.axe!=null)return`나무를 ${Math.ceil(TREE_HP/d.pw)}번 때리면 넘어가요 · 공격력 ${d.dmg} · 내구도 ${d.dur}`;if(d.rod!=null)return`강가에서 낚시 · 귀한 물고기 확률 ${['보통','높음','아주 높음'][d.rod]} · 내구도 ${d.dur}`;if(d.food)return d.raw||d.cooked?cookInfo(d):`먹으면 배 🍗 ${d.food/2}칸`;
   if(c&&c.fine)return c.tile?'바닥 타일 · 1m 칸':`가구 · ${c.w}×${c.d}m`;if(c)return`${c.w}×${c.d}칸`;return''}
 // 대장간: 수리값은 닳은 만큼, 강화값은 다음 도구 값에서 지금 도구 값의 절반을 뺀 만큼
 const repairCost=(k,u)=>{const d=itemDef(k);if(!d||!d.dur)return 0;const left=u??d.dur;if(left>=d.dur)return 0;return Math.max(30,Math.ceil((d.dur-left)/d.dur*Math.max(d.price,150)*.6))};
@@ -1484,7 +1504,7 @@ function monTick(){
   for(const id in msim){const m=msim[id],D=MONS[m.t];m.cd-=.1;
     if(m.kx||m.kz){tryMove(m,m.kx*.35,m.kz*.35);m.kx*=.55;m.kz*=.55;if(Math.abs(m.kx)+Math.abs(m.kz)<.05)m.kx=m.kz=0;continue}
     if(D.animal){   // 맞으면 반대쪽으로 달아나고, 아니면 느릿느릿 풀을 뜯으며 돌아다녀요
-      if(m.flee>now){const dx=m.x-m.fx,dz=m.z-m.fz,l=Math.hypot(dx,dz)||1;const s=D.sp*.17;if(!tryMove(m,dx/l*s,dz/l*s)){m.fx=m.x+(Math.random()-.5)*4;m.fz=m.z+(Math.random()-.5)*4}m.ry=Math.atan2(dx,dz)}
+      if(m.flee>now){const dx=m.x-m.fx,dz=m.z-m.fz,l=Math.hypot(dx,dz)||1;const s=D.sp*.2;if(!tryMove(m,dx/l*s,dz/l*s)){m.fx=m.x+(Math.random()-.5)*4;m.fz=m.z+(Math.random()-.5)*4}m.ry=Math.atan2(dx,dz)}
       else{if(!m.wt||m.wt<now){m.wa=Math.random()*Math.PI*2;m.idle=Math.random()<.5;m.wt=now+2000+Math.random()*4000}if(!m.idle){if(tryMove(m,Math.sin(m.wa)*D.sp*.03,Math.cos(m.wa)*D.sp*.03))m.ry=m.wa;else m.wt=0}}
       continue}
     let best=null,bd=Infinity;for(const p of ps){if(p.y>1.6)continue;const d=Math.hypot(p.x-m.x,p.z-m.z);const lim=p.id===m.tg?LOSE_R:SEE_R;if(d<lim&&d<bd){bd=d;best=p}}
@@ -1573,7 +1593,7 @@ function act(id,a,v){
     spawnDrop(k,n,clamp(+v.x||0,-HALF+1,HALF-1),clamp((+v.y||0)+1,0,10),clamp(+v.z||0,-HALF+1,HALF-1),v.u>=0?v.u|0:undefined);
   }else if(a==='hit'){
     const m=msim[v.mid];if(!m)return;m.hp-=clamp(+v.dmg||1,1,12);
-    if(pos){const dx=m.x-pos.x,dz=m.z-pos.z,l=Math.hypot(dx,dz)||1;m.kx=dx/l;m.kz=dz/l;if(MONS[m.t].animal){m.flee=Date.now()+4000;m.fx=pos.x;m.fz=pos.z}}
+    if(pos){const dx=m.x-pos.x,dz=m.z-pos.z,l=Math.hypot(dx,dz)||1;m.kx=dx/l;m.kz=dz/l;if(MONS[m.t].animal){m.flee=Date.now()+5000;m.fx=pos.x;m.fz=pos.z}}
     if(m.hp<=0){delete msim[v.mid];const D=MONS[m.t];
       if(D.animal){const n=D.mn[0]+Math.floor(Math.random()*(D.mn[1]-D.mn[0]+1));spawnDrop(D.meat,n,m.x,.8,m.z);const msg=`${D.n}을(를) 잡았어요! ${ITEMS[D.meat].ic}`;if(id===MYID)toast(msg);else pub(TP+code+'/c/'+id,{t:'no',msg})}
       else{const r=Math.random(),n=r<.35?0:r<.85?1:2;if(n)spawnDrop(D.drop,n,m.x,1,m.z);if(Math.random()<.1)spawnDrop('o2',1,m.x,1.2,m.z);
@@ -1727,7 +1747,7 @@ function frame(){
   requestAnimationFrame(frame);
   const dt=Math.min(clk.getDelta(),.05);
   const ph=dayLight();
-  riverTex.offset.y=(riverTex.offset.y+dt*.45)%1;riverMat.emissiveIntensity=.33+Math.sin(performance.now()/700)*.05;
+  riverTex.offset.y=(riverTex.offset.y+dt*.45)%1;{const fl=performance.now()/90;flameMat.emissiveIntensity=1+Math.sin(fl)*.25+Math.sin(fl*2.7)*.15;flameMat2.opacity=.7+Math.sin(fl*1.9)*.15}riverMat.emissiveIntensity=.33+Math.sin(performance.now()/700)*.05;
   for(const c of clouds){c.position.x+=dt*1.2;if(c.position.x>250)c.position.x=-250}
   if(inGame&&W){
     const now=Date.now();
@@ -1801,7 +1821,7 @@ function frame(){
       else if(taking){const it=W.items[taking.id];aimText=it?`${CK[it[0]].ic} ${CK[it[0]].n} 가방에 넣는 중…`:null;aimProg=taking.prog}
       else if(frameN%6===0){const u=!winKind&&aimUse();const dr=!u&&!winKind&&castFirst(doorList());
         showAim.last=u?(u==='shop'?'🛒 오른쪽 클릭(F): 상점':u==='builder'?'📜 오른쪽 클릭(F): 건물 의뢰':u==='smith'?'⚒️ 오른쪽 클릭(F): 도구 수리·강화':'💰 오른쪽 클릭(F): 팔기'):dr&&dr.object.userData.door?'🚪 오른쪽 클릭(F): 문 열기·닫기':null;
-        if(!showAim.last&&!toolK&&!winKind){const tid=aimTake();if(tid){const c=CK[W.items[tid][0]];showAim.last=`${c.ic} ${c.n} · 왼쪽 꾹: 가방에 넣기${W.items[tid][0]==='bed'?' · 오른쪽 클릭: 자기':''}`}}}
+        if(!showAim.last&&!toolK&&!winKind){const tid=aimTake();const hk=itemDef(heldK());if(tid&&COOKERS.has(W.items[tid][0])&&hk&&hk.raw){showAim.last=`🔥 ${CK[W.items[tid][0]].n} · 오른쪽 클릭(F): ${hk.n.replace('날 ','')} 굽기`}else if(tid){const c=CK[W.items[tid][0]];showAim.last=`${c.ic} ${c.n} · 왼쪽 꾹: 가방에 넣기${W.items[tid][0]==='bed'?' · 오른쪽 클릭: 자기':''}`}}}
       if(!aimText&&!mining&&!taking)aimText=showAim.last||null}
     if(fish)aimText=fish.phase==='bite'?'❗ 입질! 지금 오른쪽 클릭(F)!':'🎣 기다리는 중… 찌가 쑥 들어가면 오른쪽 클릭';
     else if(hd&&hd.rod!=null&&!winKind&&frameN%4===0)showAim.rod=aimWater()?'🎣 오른쪽 클릭(F): 낚싯대 던지기':'🎣 강가로 가서 물을 보고 던져요';
@@ -1840,7 +1860,7 @@ function frame(){
   renderer.render(scene,camera);
 }
 frame();
-window.__um={get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
+window.__um={cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
 </script>
 </body>
 </html>
