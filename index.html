@@ -194,7 +194,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='11';
+const VER='12';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -216,8 +216,12 @@ const CAT=[
   {k:'bench',n:'벤치',ic:'🪑',c:'꾸미기',w:1,d:1,p:100},
   {k:'fence',n:'울타리',ic:'🚧',c:'꾸미기',w:1,d:1,p:40,solid:1},
   // 건물 (건축 사무소에 의뢰)
-  {k:'house',n:'통나무 집',ic:'🏠',c:'건물',w:3,d:3,p:1000,inc:2,solid:1,enter:1,home:1},
-  {k:'house2',n:'벽돌 2층 집',ic:'🏡',c:'건물',w:3,d:3,p:2400,inc:4,solid:1,enter:1,home:1},
+  {k:'home1',n:'내 집 (1단계)',ic:'🏠',c:'건물',w:3,d:3,p:0,solid:1,enter:1,home:1,noOrder:1,lv:1,desc:'3×3칸 · 1층'},
+  {k:'home2',n:'내 집 (2단계)',ic:'🏠',c:'건물',w:4,d:4,p:3000,solid:1,enter:1,home:1,noOrder:1,lv:2,desc:'4×4칸 · 1층 (넓어져요)'},
+  {k:'home3',n:'내 집 (3단계)',ic:'🏡',c:'건물',w:4,d:4,p:6000,solid:1,enter:1,home:1,noOrder:1,lv:3,desc:'4×4칸 · 2층 (계단이 생겨요)'},
+  {k:'home4',n:'내 집 (4단계)',ic:'🏰',c:'건물',w:5,d:5,p:12000,solid:1,enter:1,home:1,noOrder:1,lv:4,desc:'5×5칸 · 2층 (가장 넓어요)'},
+  {k:'house',n:'통나무 집',ic:'🏠',c:'건물',w:3,d:3,p:1000,inc:2,solid:1,enter:1,home:1,noOrder:1},
+  {k:'house2',n:'벽돌 2층 집',ic:'🏡',c:'건물',w:3,d:3,p:2400,inc:4,solid:1,enter:1,home:1,noOrder:1},
   {k:'barn',n:'빨간 헛간',ic:'🛖',c:'건물',w:4,d:3,p:2300,inc:5,solid:1,enter:1},
   {k:'florist',n:'꽃집',ic:'💐',c:'건물',w:3,d:3,p:2700,inc:6,solid:1,enter:1,home:1},
   {k:'shop',n:'상점',ic:'🏪',c:'건물',w:3,d:3,p:3000,inc:7,solid:1,enter:1,home:1},
@@ -225,7 +229,7 @@ const CAT=[
   {k:'bakery',n:'빵집',ic:'🥐',c:'건물',w:3,d:3,p:3600,inc:8,solid:1,enter:1,home:1},
   {k:'cafe',n:'카페',ic:'☕',c:'건물',w:3,d:3,p:4200,inc:9,solid:1,enter:1,home:1},
   {k:'quarry',n:'채석장',ic:'⛏️',c:'건물',w:5,d:5,p:3800},
-  {k:'mansion',n:'2층 큰 집',ic:'🏰',c:'건물',w:4,d:4,p:7500,inc:11,solid:1,enter:1,home:1},
+  {k:'mansion',n:'2층 큰 집',ic:'🏰',c:'건물',w:4,d:4,p:7500,inc:11,solid:1,enter:1,home:1,noOrder:1},
   {k:'fountain',n:'분수',ic:'⛲',c:'건물',w:2,d:2,p:1200,inc:2,solid:1},
   {k:'play',n:'놀이터',ic:'🛝',c:'건물',w:3,d:3,p:3000,inc:6},
   {k:'statue',n:'황금 블록 광장',ic:'🟨',c:'건물',w:3,d:3,p:4500,inc:10},
@@ -247,13 +251,27 @@ const CAT=[
   {k:'flamp',n:'스탠드 조명',ic:'💡',c:'가구',w:1,d:1,p:150,fine:1},
   {k:'plant',n:'화분',ic:'🪴',c:'가구',w:1,d:1,p:80,fine:1},
   {k:'rug',n:'러그',ic:'🟥',c:'가구',w:2,d:2,p:180,fine:1},
-  {k:'stove',n:'조리대',ic:'🍳',c:'가구',w:1,d:1,p:300,fine:1},
-  {k:'fridge',n:'냉장고',ic:'🧊',c:'가구',w:1,d:1,p:350,fine:1},
+
   {k:'fire',n:'벽난로',ic:'🔥',c:'가구',w:2,d:1,p:600,fine:1},
   {k:'piano',n:'피아노',ic:'🎹',c:'가구',w:2,d:1,p:900,fine:1},
   {k:'counter',n:'계산대',ic:'🧾',c:'가구',w:2,d:1,p:300,fine:1},
   {k:'display',n:'진열장',ic:'🗄️',c:'가구',w:1,d:1,p:200,fine:1},
   {k:'chest',n:'상자',ic:'📦',c:'가구',w:1,d:1,p:80,fine:1},
+  {k:'stove',n:'가스레인지',ic:'🍳',c:'주방',w:1,d:1,p:300,fine:1},
+  {k:'fridge',n:'냉장고',ic:'🧊',c:'주방',w:1,d:1,p:350,fine:1},
+  {k:'ksink',n:'싱크대',ic:'🚰',c:'주방',w:1,d:1,p:300,fine:1},
+  {k:'kcab',n:'주방 수납장',ic:'🗄️',c:'주방',w:1,d:1,p:220,fine:1},
+  {k:'oven',n:'오븐',ic:'🔥',c:'주방',w:1,d:1,p:400,fine:1},
+  {k:'micro',n:'전자레인지',ic:'📟',c:'주방',w:1,d:1,p:250,fine:1},
+  {k:'dtable',n:'긴 식탁',ic:'🍽️',c:'주방',w:2,d:1,p:280,fine:1},
+  {k:'trash',n:'쓰레기통',ic:'🗑️',c:'주방',w:1,d:1,p:50,fine:1},
+  {k:'toilet',n:'변기',ic:'🚽',c:'욕실',w:1,d:1,p:250,fine:1},
+  {k:'bsink',n:'세면대',ic:'🪥',c:'욕실',w:1,d:1,p:220,fine:1},
+  {k:'tub',n:'욕조',ic:'🛁',c:'욕실',w:1,d:2,p:500,fine:1},
+  {k:'shower',n:'샤워 부스',ic:'🚿',c:'욕실',w:1,d:1,p:450,fine:1},
+  {k:'washer',n:'세탁기',ic:'🧺',c:'욕실',w:1,d:1,p:350,fine:1},
+  {k:'towel',n:'수건걸이',ic:'🧻',c:'욕실',w:1,d:1,p:80,fine:1},
+  {k:'mirror',n:'전신 거울',ic:'🪞',c:'욕실',w:1,d:1,p:120,fine:1},
   // 바닥 타일 (1m 칸)
   {k:'t_wood',n:'나무 마루',ic:'🟫',c:'타일',w:1,d:1,p:15,fine:1,tile:1,tx:'planks',col:0xe0b888},
   {k:'t_dark',n:'짙은 마루',ic:'🟤',c:'타일',w:1,d:1,p:15,fine:1,tile:1,tx:'planks',col:0x8a6040},
@@ -263,6 +281,7 @@ const CAT=[
   {k:'t_red',n:'빨간 카펫',ic:'🟥',c:'타일',w:1,d:1,p:20,fine:1,tile:1,tx:'noise',col:0xc0392b},
   {k:'t_blue',n:'파란 카펫',ic:'🟦',c:'타일',w:1,d:1,p:20,fine:1,tile:1,tx:'noise',col:0x2e6fb0},
   {k:'t_green',n:'초록 카펫',ic:'🟩',c:'타일',w:1,d:1,p:20,fine:1,tile:1,tx:'noise',col:0x3f9a4f},
+  {k:'t_bath',n:'하늘색 욕실 타일',ic:'🟦',c:'타일',w:1,d:1,p:25,fine:1,tile:1,tx:'check',col:0xa8dcef},
   {k:'t_yellow',n:'노란 타일',ic:'🟨',c:'타일',w:1,d:1,p:20,fine:1,tile:1,tx:'marble',col:0xf5d76e},
 ];
 const CK=Object.fromEntries(CAT.map(c=>[c.k,c]));
@@ -320,7 +339,8 @@ function itemDef(k){
   return null;
 }
 const sellOf=k=>{const d=itemDef(k);if(!d||d.permit)return 0;return d.sell!=null?d.sell:Math.floor((d.price||0)/2)};
-const buildSecs=k=>clamp(Math.round(CK[k].p/300),8,45);
+const isHome=k=>/^home[1-4]$/.test(k);
+const buildSecs=k=>isHome(k)?8:clamp(Math.round(CK[k].p/300),8,45);
 
 // 채석장은 2층 건물. 문 쪽 앞벽은 평범한 벽이고, 나머지 벽에 광석 블록이 3줄씩 박혀 있어요
 // 1층: 왼벽=돌, 뒷벽=구리, 오른벽=철 / 2층: 왼벽=금, 뒷벽=에메랄드, 오른벽=금 (가운데 계단으로 올라가요)
@@ -511,6 +531,10 @@ const B={
   statue(g){bx(g,5.8,.08,5.8,MT('sand'),0,0,0,false);bx(g,3.8,.1,3.8,MT('stonebrick',0xdddddd),0,0,0,false);bx(g,1.4,1.6,1.4,MT('stonebrick'),0,.1,0);
     bx(g,1,1,1,new THREE.MeshStandardMaterial({map:TX.noise,color:0xf5c518,metalness:.5,roughness:.35,emissive:0x3a2800}),0,1.7,0);
     for(const [x,z,r] of[[0,2.5,0],[0,-2.5,Math.PI],[2.5,0,Math.PI/2],[-2.5,0,-Math.PI/2]]){const b=new THREE.Group();B.bench(b);b.position.set(x,0,z);b.rotation.y=r;g.add(b)}},
+  home1(g){hall(g,{W:5.9,D:5.9,wall:MT('planks',0xf0e0c8),corner:MT('log'),roof:MT('planks',0x9a5a3c),layers:5});bx(g,.5,2,.5,MT('cobble'),1.8,3.05,-1.4)},
+  home2(g){hall(g,{W:7.9,D:7.9,wall:MT('planks',0xfff4e0),corner:MT('log'),roof:MT('planks',0x6a8aa8),layers:6,floor:MT('planks',0xd0a070)});bx(g,.6,2.2,.6,MT('cobble'),2.6,3.05,-2.4)},
+  home3(g){hall(g,{W:7.9,D:7.9,wall:MT('bricks',0xf4e8e0),up:1,roof:MT('planks',0x7a3a3a),layers:6,floor:MT('planks',0xa87850)})},
+  home4(g){hall(g,{W:9.9,D:9.9,H:3,wall:MT('stonebrick',0xf0ece4),corner:MT('log'),up:1,roof:MT('planks',0x3a4a6a),layers:7,trim:MT('planks',0xffffff),floor:MT('planks',0x9a6a40)})},
   house(g,s){hall(g,{W:5.9,D:5.9,wall:MT('planks',pick([0xffffff,0xf0e0c8,0xd8c0a0],s)),corner:MT('log'),roof:MT('planks',pick([0x9a5a3c,0x6a8aa8,0x7a9a5a,0x8a6a4a],s>>2)),layers:5});bx(g,.5,2,.5,MT('cobble'),1.8,3.05,-1.4)},
   house2(g,s){hall(g,{W:5.9,D:5.9,wall:MT('bricks',pick([0xffffff,0xe8d8d0,0xd0c0c0],s)),up:1,roof:MT('planks',pick([0x6a4a3a,0x4a5a7a,0x7a3a3a],s>>2)),layers:5,floor:MT('planks',0xa87850)})},
   barn(g){hall(g,{W:7.9,D:5.9,H:3.2,wall:MT('planks',0xc0392b),corner:MT('planks',0xffffff),roof:MT('planks',0x6a4a3a),layers:5,floor:MT('sand'),door:MT('planks',0xffffff),sign:'🛖 헛간'})},
@@ -574,6 +598,7 @@ const B={
 };
 
 // 가구 모양 (가운데가 원점, 1m 칸 기준, 앞쪽이 +z)
+const mirrorMat=new THREE.MeshStandardMaterial({color:0xd8eef5,roughness:.15,metalness:.35,emissive:0x405058,emissiveIntensity:.35});
 const FB={
   bed(g,s){const c=pick([0xd04040,0x3a6fc0,0x3f9a4f,0xe08ab0],s);bx(g,.95,.35,1.95,MT('planks'),0,0,0);bx(g,.9,.15,1.5,0xf4f4f4,0,.35,.2);bx(g,.92,.17,1.1,c,0,.36,.42);bx(g,.6,.12,.3,0xffffff,0,.5,-.6);bx(g,.95,.8,.1,MT('planks',0x9a7050),0,0,-.93)},
   sofa(g,s){const c=MT('noise',pick([0x6a4a8a,0x3a6a8a,0x8a4a3a,0x5a7a4a],s));bx(g,1.9,.42,.8,c,0,0,0);bx(g,1.9,.5,.22,c,0,.42,-.29);bx(g,.2,.6,.8,c,-.85,0,0);bx(g,.2,.6,.8,c,.85,0,0);bx(g,.8,.1,.55,MT('noise',0xffffff),-.42,.42,.08);bx(g,.8,.1,.55,MT('noise',0xffffff),.42,.42,.08)},
@@ -593,6 +618,19 @@ const FB={
   piano(g){bx(g,1.6,1.1,.55,0x151515,0,0,-.2);bx(g,1.5,.06,.25,0xf4f4f4,0,.72,.17);for(let i=0;i<10;i++)bx(g,.06,.03,.14,0x111111,-.6+i*.14,.78,.12);bx(g,.8,.45,.35,0x151515,0,0,.55)},
   counter(g){const p=MT('planks',0x9a7050);bx(g,1.9,1,.6,p,0,0,0);bx(g,1.95,.06,.65,MT('marble'),0,1,0);bx(g,.35,.25,.3,0x333333,.6,1.06,0);bx(g,.3,.03,.25,0x88ff88,.6,1.31,0)},
   display(g){bx(g,.9,.6,.5,MT('planks'),0,0,-.1);bx(g,.9,.6,.5,glassMat,0,.6,-.1,false);for(let i=0;i<3;i++)bx(g,.15,.15,.15,[0xf1c40f,0xe67e22,0xe74c3c][i],-.25+i*.25,.62,-.1)},
+  toilet(g){const w=MT('noise',0xf8f8f8);bx(g,.38,.4,.48,w,0,0,.02);bx(g,.46,.05,.52,w,0,.4,.04);bx(g,.48,.5,.2,w,0,.4,-.36);bx(g,.12,.04,.04,0xbbbbbb,.14,.84,-.25)},
+  bsink(g){const w=MT('noise',0xf8f8f8);bx(g,.3,.78,.3,w,0,0,-.25);bx(g,.62,.14,.48,w,0,.78,-.2);bx(g,.46,.03,.32,0x9fd3e6,0,.91,-.18);bx(g,.05,.18,.05,0xbbbbbb,0,.92,-.4);bx(g,.05,.05,.14,0xbbbbbb,0,1.08,-.34);bx(g,.6,.8,.04,mirrorMat,0,1.25,-.47)},
+  tub(g){const w=MT('noise',0xf8f8f8);bx(g,.95,.12,1.9,w,0,0,0);bx(g,.1,.55,1.9,w,-.43,0,0);bx(g,.1,.55,1.9,w,.43,0,0);bx(g,.95,.55,.1,w,0,0,-.9);bx(g,.95,.55,.1,w,0,0,.9);bx(g,.76,.02,1.7,waterMat,0,.4,0,false);bx(g,.05,.3,.05,0xbbbbbb,0,.55,-.88);bx(g,.05,.05,.15,0xbbbbbb,0,.82,-.8)},
+  shower(g){bx(g,.95,.08,.95,MT('noise',0xf0f0f0),0,0,0);bx(g,.95,2.1,.05,MT('check',0xa8dcef),0,.08,-.45);bx(g,.04,2.1,.9,glassMat,-.45,.08,0,false);bx(g,.04,2.1,.9,glassMat,.45,.08,0,false);bx(g,.9,2.1,.04,glassMat,0,.08,.45,false);bx(g,.04,.6,.04,0xbbbbbb,0,1.5,-.4);bx(g,.22,.04,.22,0xbbbbbb,0,2.05,-.3);bx(g,.3,.08,.15,0xe0e0e0,.25,1.1,-.38)},
+  washer(g){bx(g,.85,.9,.7,MT('noise',0xf2f4f6),0,0,-.1);bx(g,.85,.12,.04,0x888888,0,.76,.26);bx(g,.52,.52,.03,0x556677,0,.16,.26);bx(g,.38,.38,.02,0x88aacc,0,.23,.28)},
+  towel(g,s){const m=0xbbbbbb;bx(g,.05,1.2,.05,m,-.35,0,0);bx(g,.05,1.2,.05,m,.35,0,0);bx(g,.3,.04,.2,m,-.35,0,0);bx(g,.3,.04,.2,m,.35,0,0);bx(g,.75,.04,.04,m,0,1.15,0);bx(g,.5,.62,.07,MT('noise',pick([0xf3a6b8,0x9fd3e6,0xffffff,0xf5d76e],s)),0,.56,0)},
+  mirror(g){bx(g,.45,.05,.3,MT('planks'),0,0,-.3);bx(g,.62,1.75,.07,MT('planks',0x9a7050),0,.05,-.42);bx(g,.52,1.6,.02,mirrorMat,0,.12,-.38)},
+  ksink(g){bx(g,.95,.86,.6,MT('planks',0xf0ece4),0,0,-.18);bx(g,.95,.05,.62,MT('marble'),0,.86,-.17);bx(g,.5,.03,.38,0x8a9aa8,0,.89,-.15);bx(g,.05,.26,.05,0xbbbbbb,0,.9,-.4);bx(g,.05,.05,.2,0xbbbbbb,0,1.14,-.32);bx(g,.02,.7,.02,0x999999,0,.08,.13)},
+  kcab(g){const p=MT('planks',0xf0ece4);bx(g,.95,.86,.6,p,0,0,-.18);bx(g,.95,.05,.62,MT('marble'),0,.86,-.17);bx(g,.95,.65,.38,p,0,1.5,-.29);bx(g,.02,.6,.02,0x999999,0,1.52,-.09);bx(g,.3,.03,.03,0x999999,0,.7,.13);bx(g,.3,.03,.03,0x999999,0,.4,.13);bx(g,.18,.25,.18,0xe74c3c,-.25,.91,-.25);bx(g,.14,.2,.14,0xf1c40f,.2,.91,-.25)},
+  oven(g){bx(g,.95,.9,.65,MT('noise',0x3a3a3a),0,0,-.15);bx(g,.95,.05,.65,0x222222,0,.9,-.15);bx(g,.62,.36,.02,new THREE.MeshStandardMaterial({color:0x552200,emissive:0xff7a20,emissiveIntensity:.5}),0,.2,.18);bx(g,.7,.04,.04,0xbbbbbb,0,.62,.2);for(let i=0;i<4;i++)bx(g,.08,.08,.04,0xbbbbbb,-.3+i*.2,.78,.18)},
+  micro(g){const p=MT('planks',0xf0ece4);bx(g,.95,.86,.6,p,0,0,-.18);bx(g,.95,.05,.62,MT('marble'),0,.86,-.17);bx(g,.58,.34,.42,0xeeeeee,-.05,.91,-.2);bx(g,.34,.24,.02,0x222222,-.11,.96,.02);bx(g,.1,.24,.02,0x555555,.16,.96,.02)},
+  dtable(g){const p=MT('planks',0x8a6040);bx(g,1.9,.08,.9,p,0,.72,0);for(const x of[-.85,.85])for(const z of[-.38,.38])bx(g,.08,.72,.08,MT('log'),x,0,z);for(const x of[-.5,0,.5])bx(g,.26,.02,.26,0xffffff,x,.8,.15);bx(g,.12,.2,.12,0x3f9a4f,0,.8,-.2)},
+  trash(g){bx(g,.36,.55,.36,MT('noise',0x8a8a8a),0,0,0);bx(g,.4,.05,.4,0x5a5a5a,0,.55,0);bx(g,.12,.04,.04,0x5a5a5a,0,.6,0)},
   chest(g){const p=MT('planks',0x9a6a3a);bx(g,.75,.5,.5,p,0,0,0);bx(g,.77,.1,.52,MT('log'),0,.5,0);bx(g,.1,.15,.04,0xd4af37,0,.38,.26)},
 };
 // 돌길: 둘레에 이웃이 없으면 돌 연석
@@ -702,6 +740,7 @@ function applyOps(ops){
   let x0=N,z0=N,x1=-1,z1=-1;
   for(const op of ops){
     if(op.o==='rock'){const s=W.rocks[op.q];if(typeof s==='string'&&op.s>=0&&op.s<s.length){W.rocks[op.q]=setCh(s,op.s,op.v?'1':'0');syncRocks(op.q)}continue}
+    if(op.o==='time'){W.toff=+op.v||0;continue}
     if(op.o==='rocks'){if(typeof op.v==='string'){W.rocks[op.q]=op.v;syncRocks(op.q)}continue}
     const it=op.o==='add'?op.it:W.items[op.id];if(!it||!CK[it[0]])continue;
     if(CK[it[0]].fine){if(op.o==='add'){W.items[op.id]=op.it;addObj(op.id)}else{removeObj(op.id);delete W.items[op.id]}continue}
@@ -1021,10 +1060,16 @@ cv.addEventListener('mousedown',e=>{
 addEventListener('mouseup',e=>{if(e.button===2){rdrag=null;rmb=false}if(e.button===0){lmb=false;mining=null;taking=null}});
 
 // 오른쪽 클릭: 문 > 상점·사무소·판매대 > 먹기 > 손에 든 물건 놓기
+function sleepNow(){
+  if(sunS()>=0){toast('🛏️ 아직 낮이에요. 해가 진 뒤에 잘 수 있어요');return}
+  let ov=$('sleepov');if(!ov){ov=document.createElement('div');ov.id='sleepov';ov.style.cssText='position:fixed;inset:0;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:bold 34px Malgun Gothic,sans-serif;opacity:0;transition:opacity .6s;pointer-events:none;z-index:40';ov.textContent='💤 쿨쿨…';document.body.appendChild(ov)}
+  ov.style.opacity=1;setTimeout(()=>{send('sleep',{});me.hp=MAXHP;renderHearts()},700);setTimeout(()=>{ov.style.opacity=0;toast('☀️ 잘 잤어요! 아침이 됐어요')},2000);
+}
 function useAction(){
   if(!W||dead)return;
   if(toggleDoor())return;
   const u=aimUse();if(u){openWin(u);return}
+  const bid=aimTake();if(bid&&W.items[bid]&&W.items[bid][0]==='bed'&&(sunS()<0||!toolK)){sleepNow();return}
   if(eat())return;
   if(toolK){lastPaint='';doPlace(false);return}
 }
@@ -1060,7 +1105,7 @@ function updateGhost(){
 }
 
 // ---------- 창: 가방 · 상점 · 팔기 · 건축 사무소 ----------
-const STORE_TABS=[['🔨 도구',['pk0','pk1','pk2','pk3','pk4','sw0','sw1','sw2','sw3','sw4']],['🍞 음식',['apple','bread']],['🌳 길·자연',CAT.filter(c=>c.c==='길·자연').map(c=>c.k)],['💡 꾸미기',CAT.filter(c=>c.c==='꾸미기').map(c=>c.k)],['🛋️ 가구',CAT.filter(c=>c.c==='가구').map(c=>c.k)],['🟫 타일',CAT.filter(c=>c.c==='타일').map(c=>c.k)],['💰 팔기',null]];
+const STORE_TABS=[['🔨 도구',['pk0','pk1','pk2','pk3','pk4','sw0','sw1','sw2','sw3','sw4']],['🍞 음식',['apple','bread']],['🌳 길·자연',CAT.filter(c=>c.c==='길·자연').map(c=>c.k)],['💡 꾸미기',CAT.filter(c=>c.c==='꾸미기').map(c=>c.k)],['🛋️ 가구',CAT.filter(c=>c.c==='가구').map(c=>c.k)],['🍳 주방',CAT.filter(c=>c.c==='주방').map(c=>c.k)],['🛁 욕실',CAT.filter(c=>c.c==='욕실').map(c=>c.k)],['🟫 타일',CAT.filter(c=>c.c==='타일').map(c=>c.k)],['💰 팔기',null]];
 const STORE_K=new Set(STORE_TABS.flatMap(t=>t[1]||[]));
 let shopTab=0;
 function openWin(kind){
@@ -1084,13 +1129,19 @@ function renderShop(){
     $('shoplist').innerHTML=ks.length?ks.map(k=>{const d=itemDef(k),n=invCount(k);return`<div class="row"><span class="ic">${d.ic}</span><span class="nm">${esc(d.n)} <b>${n}개</b><small>하나에 ${won(sellOf(k))}</small></span><span class="pr">${won(sellOf(k)*n)}</span><button data-sell="${k}" data-n="1">1개 팔기</button><button class="main" data-sell="${k}" data-n="${n}">모두 팔기</button></div>`}).join(''):'<div class="empty">팔 수 있는 게 없어요. 광석을 캐거나 몬스터를 잡아 보세요</div>';return}
   $('shoplist').innerHTML=list.map(k=>{const d=itemDef(k);const poor=myMoney()<d.price;return`<div class="row"><span class="ic">${d.ic}</span><span class="nm">${esc(d.n)}<small>${itemInfo(k)}</small></span><span class="pr">${won(d.price)}</span><button class="main" data-buy="${k}" data-n="1" ${poor?'disabled':''}>사기</button>${d.stack>1?`<button data-buy="${k}" data-n="10" ${myMoney()<d.price*10?'disabled':''}>10개</button>`:''}</div>`}).join('');
 }
+function myHome(){return Object.entries(W.items).find(([id,it])=>isHome(it[0])&&it[4]===me.name)}
 function myBuildings(){return Object.entries(W.items).filter(([id,it])=>isBld(CK[it[0]])&&it[4]===me.name)}
 function dirTo(x,z){const dx=x-me.x,dz=z-me.z,d=Math.hypot(dx,dz);const a=['북','북동','동','남동','남','남서','서','북서'][Math.round((Math.atan2(dx,-dz)/(Math.PI/4)+8))%8];return`${Math.round(d)}m ${a}쪽`}
 function renderBuilder(){
   $('shoptitle').textContent='🏗️ 건축 사무소';$('shoptabs').innerHTML='';
-  const rows=CAT.filter(isBld).map(c=>`<div class="row"><span class="ic">${c.ic}</span><span class="nm">${esc(c.n)}<small>${c.w}×${c.d}칸${c.enter?' · 들어갈 수 있어요':''} · 공사 ${buildSecs(c.k)}초</small></span><span class="pr">${won(c.p)}</span><button class="main" data-order="${c.k}" ${myMoney()<c.p?'disabled':''}>의뢰하기</button></div>`).join('');
-  const mine=myBuildings().map(([id,it])=>{const c=CK[it[0]],g=objs[id];return`<div class="row"><span class="ic">${c.ic}</span><span class="nm">${esc(c.n)}<small>${g?dirTo(g.position.x,g.position.z):''}${isDone(it)?'':' · 공사 중'}</small></span><span class="pr">+${won(Math.floor(c.p/2))}</span><button class="red" data-demo="${id}">철거</button></div>`}).join('');
-  $('shoplist').innerHTML='<h4>새 건물 의뢰 (값을 내면 의뢰서를 받아요. 의뢰서를 들고 원하는 곳에 오른쪽 클릭)</h4>'+rows+'<h4>내 건물</h4>'+(mine||'<div class="empty">아직 내 건물이 없어요</div>');
+  const rows=CAT.filter(c=>isBld(c)&&!c.noOrder).map(c=>`<div class="row"><span class="ic">${c.ic}</span><span class="nm">${esc(c.n)}<small>${c.w}×${c.d}칸${c.enter?' · 들어갈 수 있어요':''} · 공사 ${buildSecs(c.k)}초</small></span><span class="pr">${won(c.p)}</span><button class="main" data-order="${c.k}" ${myMoney()<c.p?'disabled':''}>의뢰하기</button></div>`).join('');
+  const mine=myBuildings().filter(([id,it])=>!isHome(it[0])).map(([id,it])=>{const c=CK[it[0]],g=objs[id];return`<div class="row"><span class="ic">${c.ic}</span><span class="nm">${esc(c.n)}<small>${g?dirTo(g.position.x,g.position.z):''}${isDone(it)?'':' · 공사 중'}</small></span><span class="pr">+${won(Math.floor(c.p/2))}</span><button class="red" data-demo="${id}">철거</button></div>`}).join('');
+  const mh=myHome();let home='';
+  if(mh){const [hid,it]=mh,c=CK[it[0]],nx=CK['home'+(c.lv+1)];
+    home=`<div class="row"><span class="ic">${c.ic}</span><span class="nm">${esc(c.n)}<small>${c.desc}${isDone(it)?'':' · 공사 중'}</small></span>`+(nx?`<span class="pr">${won(nx.p)}</span><button class="main" data-upg="${hid}" ${myMoney()<nx.p||!isDone(it)?'disabled':''}>${nx.lv}단계로 넓히기</button></div><div class="empty">다음 단계: ${nx.desc}</div>`:'<span class="pr">최고 단계</span></div>');
+  }else if(inv.some(s=>s&&/^b:home/.test(s[0])))home='<div class="empty">가방의 📜 내 집 의뢰서를 손에 들고, 지을 곳에 오른쪽 클릭하세요</div>';
+  else home='<div class="row"><span class="ic">🏠</span><span class="nm">내 집 의뢰서<small>모두 집 한 채를 공짜로 가져요</small></span><span class="pr">0원</span><button class="main" data-homeperm="1">받기</button></div>';
+  $('shoplist').innerHTML='<h4>🏠 내 집 (넓힐 때마다 커져요)</h4>'+home+'<h4>새 건물 의뢰 (값을 내면 의뢰서를 받아요. 의뢰서를 들고 원하는 곳에 오른쪽 클릭)</h4>'+rows+'<h4>내 건물</h4>'+(mine||'<div class="empty">아직 내 건물이 없어요</div>');
 }
 $('shoptabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;shopTab=+b.dataset.t;renderShop()});
 $('shoplist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
@@ -1098,6 +1149,8 @@ $('shoplist').addEventListener('click',e=>{const b=e.target.closest('button');if
   if(b.dataset.buy){const k=b.dataset.buy,n=+b.dataset.n,d=itemDef(k);if(myMoney()<d.price*n){toast('돈이 모자라요');return}if(invRoom(k)<n){toast('가방에 자리가 없어요');return}send('buy',{k,q:n});coin()}
   else if(b.dataset.sell){const k=b.dataset.sell,n=Math.min(+b.dataset.n,invCount(k));if(n<1)return;invRemove(k,n);send('sell',{k,q:n});coin();toast(`${itemDef(k).ic} ${n}개를 팔아 ${won(sellOf(k)*n)}을 벌었어요`)}
   else if(b.dataset.order){const k=b.dataset.order;if(myMoney()<CK[k].p){toast('돈이 모자라요');return}if(invRoom('b:'+k)<1){toast('가방에 자리가 없어요');return}send('order',{k});coin()}
+  else if(b.dataset.upg){const it=W.items[b.dataset.upg];if(!it)return;const nx=CK['home'+(CK[it[0]].lv+1)];if(!nx||myMoney()<nx.p){toast('돈이 모자라요');return}if(!confirm(`${won(nx.p)}을 내고 집을 ${nx.lv}단계로 넓힐까요?\n(${nx.desc})\n자리가 안 맞게 된 가구는 가방으로 돌아와요.`))return;send('upgrade',{id:b.dataset.upg});coin()}
+  else if(b.dataset.homeperm){send('homeperm',{})}
   else if(b.dataset.demo){const it=W.items[b.dataset.demo];if(!it)return;if(!confirm(`${CK[it[0]].n}을(를) 철거할까요?\n값의 절반 ${won(Math.floor(CK[it[0]].p/2))}을 돌려받고, 안에 있던 가구·타일은 내 가방으로 와요.`))return;send('demolish',{id:b.dataset.demo})}
 });
 
@@ -1140,8 +1193,10 @@ function updChips(dt){for(let i=chips.length-1;i>=0;i--){const c=chips[i];c.life
 const ORE_CHIP=[0x8a8a8a,0xe07b39,0xd8b49a,0xf5c518,0x17d36b];
 
 // ---------- 몬스터 (방장이 움직이고, 모두에게 보여 줘요) ----------
-const isNight=()=>Math.sin(((Date.now()%DAY)/DAY)*Math.PI*2)<-.15;
-const isDay=()=>Math.sin(((Date.now()%DAY)/DAY)*Math.PI*2)>0;
+const dayPh=()=>((((Date.now()+(W&&W.toff||0))%DAY)+DAY)%DAY)/DAY;
+const sunS=()=>Math.sin(dayPh()*Math.PI*2);
+const isNight=()=>sunS()<-.15;
+const isDay=()=>sunS()>0;
 function monModel(t){
   const g=new THREE.Group();
   if(t===1){const b=MT('noise',0x2a2a2a);bx(g,.9,.45,1.1,b,0,.25,-.15);bx(g,.62,.42,.5,b,0,.27,.55);bx(g,.12,.1,.04,0xff2020,-.15,.45,.81,false);bx(g,.12,.1,.04,0xff2020,.15,.45,.81,false);
@@ -1292,7 +1347,7 @@ function giveTo(id,k,n,u){if(!n)return;if(id===MYID)giveMe(k,n,false,u);else pub
 const rollOre=()=>{const r=Math.random();return r<.75?1:r<.95?2:3};
 function onHostMsg(d){
   if(!W||typeof d.id!=='string')return;const id=d.id.slice(0,20);
-  if(d.t==='join'){if(d.ver!==VER)pub(TP+code+'/c/'+id,{t:'old'});const n=String(d.n||'').slice(0,10);if(n){pl(n);saveSoon()}
+  if(d.t==='join'){if(d.ver!==VER)pub(TP+code+'/c/'+id,{t:'old'});const n=String(d.n||'').slice(0,10);if(n){pl(n);saveSoon();grantHome(n,id)}
     pub(TP+code+'/c/'+id,{t:'full',W,drops:Object.entries(drops).map(([i,o])=>[i,o.k,o.n,o.x,o.y,o.z])})}
   else if(d.t==='act')act(id,d.a,d.v);
 }
@@ -1304,6 +1359,7 @@ function act(id,a,v){
     const c=CK[v.k],x=v.x,z=v.z,r=v.r,lvl=v.lvl===1?1:0;const back=isBld(c)?'b:'+v.k:v.k;
     if(!c||![x,z,r].every(Number.isInteger)||r<0||r>3)return;
     if(!canPlace(v.k,x,z,r,lvl)){no('여기엔 놓을 수 없어요');giveTo(id,back,1);return}
+    if(isHome(v.k)&&Object.values(W.items).some(o=>isHome(o[0])&&o[4]===name)){no('집은 한 사람에 한 채만 가질 수 있어요');giveTo(id,back,1);return}
     const nid=String(W.nid++);const it=[v.k,x,z,r,name];if(c.fine)it.push(lvl);else if(isBld(c))it.push(Date.now()+buildSecs(v.k)*1000);
     const ops=[{o:'add',id:nid,it}];if(v.k==='quarry')ops.push({o:'rocks',q:nid,v:QFULL});commit(ops,isBld(c)?`${who} 님이 ${c.n} 공사를 시작했어요`:null);
   }else if(a==='take'){
@@ -1313,12 +1369,27 @@ function act(id,a,v){
     const iid=String(v.id),it=W.items[iid];if(!it||!isBld(CK[it[0]]))return;if(it[4]!==name){no('내 건물만 철거할 수 있어요');return}
     const ops=[{o:'del',id:iid}];const [fw,fd]=foot(CK[it[0]],it[3]);const x0=it[1]*T,z0=it[2]*T,x1=(it[1]+fw)*T,z1=(it[2]+fd)*T;
     for(const fid in W.items){const o=W.items[fid];if(!CK[o[0]]?.fine)continue;if(o[1]>=x0&&o[1]<x1&&o[2]>=z0&&o[2]<z1){ops.push({o:'del',id:fid});giveTo(id,o[0],1)}}
+    if(isHome(it[0])){commit(ops,`${who} 님이 집을 옮기려고 비웠어요`);giveTo(id,'b:'+it[0],1);return}
     P.m+=Math.floor(CK[it[0]].p/2);commit(ops,`${who} 님이 ${CK[it[0]].n}을(를) 철거했어요`);
   }else if(a==='buy'){
     const k=String(v.k),n=v.q,d=itemDef(k);if(!d||!STORE_K.has(k)||!Number.isInteger(n)||n<1||n>64)return;
     const cost=d.price*n;if(P.m<cost){no('돈이 모자라요');return}P.m-=cost;commit([]);giveTo(id,k,n);
+  }else if(a==='upgrade'){
+    const iid=String(v.id),it=W.items[iid];if(!it||!isHome(it[0]))return;if(it[4]!==name){no('내 집만 넓힐 수 있어요');return}
+    const lv=CK[it[0]].lv,nk='home'+(lv+1),nc=CK[nk];if(!nc){no('이미 가장 넓은 집이에요');return}if(!isDone(it)){no('공사가 끝난 뒤에 넓힐 수 있어요');return}
+    if(P.m<nc.p){no('돈이 모자라요');return}
+    if(!canGrow(iid,nk)){no('집 옆에 자리가 없어요. 오른쪽·아래쪽 주변을 비우거나 집을 옮겨 주세요');return}
+    P.m-=nc.p;commit([{o:'del',id:iid},{o:'add',id:iid,it:[nk,it[1],it[2],it[3],name,0]}],`${who} 님이 집을 ${nc.lv}단계로 넓혔어요`);
+    const [fw,fd]=foot(nc,it[3]),x0=it[1]*T,z0=it[2]*T,x1=(it[1]+fw)*T,z1=(it[2]+fd)*T,bad=[];
+    for(const fid in W.items){const o=W.items[fid];if(!CK[o[0]]?.fine)continue;if(o[1]>=x0&&o[1]<x1&&o[2]>=z0&&o[2]<z1&&!fineFits(fid))bad.push(fid)}
+    if(bad.length){const ks=bad.map(f=>W.items[f][0]);commit(bad.map(f=>({o:'del',id:f})));ks.forEach(k=>giveTo(id,k,1));no(`🏠 자리가 안 맞게 된 가구·타일 ${bad.length}개는 가방으로 돌려줬어요`)}
+  }else if(a==='homeperm'){
+    if(Object.values(W.items).some(o=>isHome(o[0])&&o[4]===name)){no('이미 내 집이 있어요');return}P.hg=1;giveTo(id,'b:home1',1);saveSoon();
+  }else if(a==='sleep'){
+    if(sunS()>=0)return;W.toff=((W.toff||0)+((1.03-dayPh())%1)*DAY)%DAY;for(const m in msim)delete msim[m];
+    commit([{o:'time',v:W.toff}],`${who} 님이 잠을 자서 아침이 됐어요 ☀️`);
   }else if(a==='order'){
-    const c=CK[v.k];if(!isBld(c))return;if(P.m<c.p){no('돈이 모자라요');return}P.m-=c.p;commit([]);giveTo(id,'b:'+c.k,1);
+    const c=CK[v.k];if(!isBld(c)||c.noOrder)return;if(P.m<c.p){no('돈이 모자라요');return}P.m-=c.p;commit([]);giveTo(id,'b:'+c.k,1);
     if(id===MYID)toast(`📜 ${c.n} 의뢰서를 받았어요. 손에 들고 지을 곳에 오른쪽 클릭하세요`);
   }else if(a==='sell'){
     const k=String(v.k),n=v.q,p=sellOf(k);if(!p||!Number.isInteger(n)||n<1||n>100000)return;P.m+=p*n;commit([]);
@@ -1342,6 +1413,16 @@ function act(id,a,v){
     lastMonPub=0;
   }
 }
+// 집을 넓힐 자리: 새로 늘어나는 칸에 다른 건물·물건이 없어야 해요
+function canGrow(id,nk){const it=W.items[id],c=CK[nk];if(!inRange(c,it[1],it[2],it[3]))return false;const [fw,fd]=foot(c,it[3]),[ow,od]=foot(CK[it[0]],it[3]);
+  for(let i=0;i<fw;i++)for(let j=0;j<fd;j++){const q=occ[(it[2]+j)*N+it[1]+i];if(q&&q!==+id)return false;if(i<ow&&j<od)continue;
+    for(let a=0;a<T;a++)for(let b=0;b<T;b++){const f=((it[2]+j)*T+b)*NF+(it[1]+i)*T+a;for(const L of FL)if(L[0][f]||L[1][f])return false}}return true}
+function fineFits(fid){const it=W.items[fid],c=CK[it[0]],L=layerOf(c,it[5]|0),[fw,fd]=foot(c,it[3]),cells=[];
+  for(let i=0;i<fw;i++)for(let j=0;j<fd;j++){const q=(it[2]+j)*NF+it[1]+i;if(L[q]===+fid){L[q]=0;cells.push(q)}}
+  const ok=canPlaceFine(c,it[1],it[2],it[3],it[5]|0);cells.forEach(q=>L[q]=+fid);return ok}
+// 모두 집 한 채를 공짜로 받아요 (한 번만)
+function grantHome(n,id){const P=pl(n);if(P.hg)return;P.hg=1;saveSoon();if(Object.values(W.items).some(o=>isHome(o[0])&&o[4]===n))return;
+  setTimeout(()=>{giveTo(id,'b:home1',1);const msg='🏠 내 집 의뢰서를 받았어요! 손에 들고 지을 곳에 오른쪽 클릭하세요 (건축 사무소에서 넓힐 수 있어요)';if(id===MYID)toast(msg);else pub(TP+code+'/c/'+id,{t:'no',msg})},id===MYID?300:2000)}
 function commit(ops,note){W.seq++;applyOps(ops);if(note)logMsg(note,true);pub(TP+code+'/w',{t:'ev',seq:W.seq,ops,pl:W.pl,note})}
 
 // 손님: 방장에게 상태를 받아 그립니다
@@ -1384,7 +1465,7 @@ function enterGame(){
   history.replaceState(null,'','?room='+code);
   me.x=1;me.z=3;me.y=0;me.hp=MAXHP;dead=false;yaw=Math.PI*.75;pitch=-.1;
   let back=[];if(isHost){back=migrate6();pl(me.name)}
-  rebuildAll();if(isHost){migrate();saveSoon()}loadInv(back);renderHearts();handK='~';renderInv();
+  rebuildAll();if(isHost){migrate();saveSoon()}loadInv(back);renderHearts();handK='~';renderInv();if(isHost)grantHome(me.name,MYID);
   logMsg(isHost?`마을 코드 <b>${code}</b> 를 친구에게 알려 주세요`:'마을에 들어왔어요',true);
   timers.push(setInterval(()=>{const now=Date.now();for(const id in others)if(now-others[id].last>12000)dropOther(id)},3000));
   timers.push(setInterval(buildTick,1000));
@@ -1451,7 +1532,7 @@ function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWi
 addEventListener('resize',resize);resize();
 const DAY=8*60*1000;
 function dayLight(){
-  const ph=(Date.now()%DAY)/DAY;
+  const ph=dayPh();
   const s=Math.sin(ph*Math.PI*2);
   const L=clamp((s+.25)/.5,0,1);
   const dusk=clamp(1-Math.abs(s+.05)/.3,0,1);
@@ -1527,7 +1608,7 @@ function frame(){
       else if(taking){const it=W.items[taking.id];aimText=it?`${CK[it[0]].ic} ${CK[it[0]].n} 가방에 넣는 중…`:null;aimProg=taking.prog}
       else if(frameN%6===0||showAim.last){const u=!winKind&&aimUse();const dr=!u&&!winKind&&castFirst(doorList());
         showAim.last=u?(u==='shop'?'🛒 오른쪽 클릭(F): 상점':u==='builder'?'📜 오른쪽 클릭(F): 건물 의뢰':'💰 오른쪽 클릭(F): 팔기'):dr&&dr.object.userData.door?'🚪 오른쪽 클릭(F): 문 열기·닫기':null;
-        if(!showAim.last&&!toolK&&!winKind&&frameN%6===0){const tid=aimTake();if(tid){const c=CK[W.items[tid][0]];showAim.last=`${c.ic} ${c.n} · 왼쪽 꾹: 가방에 넣기`}}}
+        if(!showAim.last&&!toolK&&!winKind&&frameN%6===0){const tid=aimTake();if(tid){const c=CK[W.items[tid][0]];showAim.last=`${c.ic} ${c.n} · 왼쪽 꾹: 가방에 넣기${W.items[tid][0]==='bed'?' · 오른쪽 클릭: 자기':''}`}}}
       if(!aimText&&!mining&&!taking)aimText=showAim.last||null}
     showAim(aimText,aimProg,aimBad);
     if(!swingNow)handSw=0;
