@@ -201,7 +201,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='26';
+const VER='27';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -1227,7 +1227,7 @@ function updateGhost(){
 }
 
 // ---------- 창: 가방 · 상점 · 팔기 · 건축 사무소 ----------
-const STORE_TABS=[['🔨 도구',['pk0','pk1','pk2','pk3','pk4','sw0','sw1','sw2','sw3','sw4','ax0','ax1','ax2','ax3','ax4','rod0','rod1','rod2']],['🍞 음식',['apple','bread']],['🌳 길·자연',CAT.filter(c=>c.c==='길·자연').map(c=>c.k)],['💡 꾸미기',CAT.filter(c=>c.c==='꾸미기').map(c=>c.k)],['🛋️ 가구',CAT.filter(c=>c.c==='가구').map(c=>c.k)],['🍳 주방',CAT.filter(c=>c.c==='주방').map(c=>c.k)],['🛁 욕실',CAT.filter(c=>c.c==='욕실').map(c=>c.k)],['🟫 타일',CAT.filter(c=>c.c==='타일').map(c=>c.k)],['💰 팔기',null]];
+const STORE_TABS=[['🔨 도구',['pk0','pk1','pk2','pk3','pk4','sw0','sw1','sw2','sw3','sw4','ax0','ax1','ax2','ax3','ax4','rod0','rod1','rod2']],['🌳 길·자연',CAT.filter(c=>c.c==='길·자연').map(c=>c.k)],['💡 꾸미기',CAT.filter(c=>c.c==='꾸미기').map(c=>c.k)],['🛋️ 가구',CAT.filter(c=>c.c==='가구').map(c=>c.k)],['🍳 주방',CAT.filter(c=>c.c==='주방').map(c=>c.k)],['🛁 욕실',CAT.filter(c=>c.c==='욕실').map(c=>c.k)],['🟫 타일',CAT.filter(c=>c.c==='타일').map(c=>c.k)],['💰 팔기',null]];
 const STORE_K=new Set(STORE_TABS.flatMap(t=>t[1]||[]));
 let shopTab=0;
 function openWin(kind){
