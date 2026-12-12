@@ -194,7 +194,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='7';
+const VER='8';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -998,7 +998,7 @@ addEventListener('keydown',e=>{
 });
 addEventListener('keyup',e=>keys.delete(e.code));
 addEventListener('blur',()=>{keys.clear();lmb=rmb=false});
-cv.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('contextmenu',e=>{if(inGame&&!typing())e.preventDefault()});
 document.addEventListener('mousemove',e=>{
   if(locked()){yaw-=e.movementX*.0022;pitch=clamp(pitch-e.movementY*.0022,-1.5,1.5)}
   else if(rdrag){yaw-=(e.clientX-rdrag.x)*.005;pitch=clamp(pitch-(e.clientY-rdrag.y)*.005,-1.5,1.5);rdrag={x:e.clientX,y:e.clientY}}
