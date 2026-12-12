@@ -194,7 +194,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='12';
+const VER='13';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -219,7 +219,10 @@ const CAT=[
   {k:'home1',n:'내 집 (1단계)',ic:'🏠',c:'건물',w:3,d:3,p:0,solid:1,enter:1,home:1,noOrder:1,lv:1,desc:'3×3칸 · 1층'},
   {k:'home2',n:'내 집 (2단계)',ic:'🏠',c:'건물',w:4,d:4,p:3000,solid:1,enter:1,home:1,noOrder:1,lv:2,desc:'4×4칸 · 1층 (넓어져요)'},
   {k:'home3',n:'내 집 (3단계)',ic:'🏡',c:'건물',w:4,d:4,p:6000,solid:1,enter:1,home:1,noOrder:1,lv:3,desc:'4×4칸 · 2층 (계단이 생겨요)'},
-  {k:'home4',n:'내 집 (4단계)',ic:'🏰',c:'건물',w:5,d:5,p:12000,solid:1,enter:1,home:1,noOrder:1,lv:4,desc:'5×5칸 · 2층 (가장 넓어요)'},
+  {k:'home4',n:'내 집 (4단계)',ic:'🏰',c:'건물',w:5,d:5,p:12000,solid:1,enter:1,home:1,noOrder:1,lv:4,desc:'5×5칸 · 2층'},
+  {k:'home5',n:'내 집 (5단계)',ic:'🏰',c:'건물',w:6,d:6,p:20000,solid:1,enter:1,home:1,noOrder:1,lv:5,desc:'6×6칸 · 2층'},
+  {k:'home6',n:'내 집 (6단계)',ic:'🏯',c:'건물',w:7,d:7,p:35000,solid:1,enter:1,home:1,noOrder:1,lv:6,desc:'7×7칸 · 2층 (천장이 높아요)'},
+  {k:'home7',n:'내 집 (7단계)',ic:'👑',c:'건물',w:8,d:8,p:60000,solid:1,enter:1,home:1,noOrder:1,lv:7,desc:'8×8칸 · 2층 저택 (가장 넓어요)'},
   {k:'house',n:'통나무 집',ic:'🏠',c:'건물',w:3,d:3,p:1000,inc:2,solid:1,enter:1,home:1,noOrder:1},
   {k:'house2',n:'벽돌 2층 집',ic:'🏡',c:'건물',w:3,d:3,p:2400,inc:4,solid:1,enter:1,home:1,noOrder:1},
   {k:'barn',n:'빨간 헛간',ic:'🛖',c:'건물',w:4,d:3,p:2300,inc:5,solid:1,enter:1},
@@ -339,7 +342,7 @@ function itemDef(k){
   return null;
 }
 const sellOf=k=>{const d=itemDef(k);if(!d||d.permit)return 0;return d.sell!=null?d.sell:Math.floor((d.price||0)/2)};
-const isHome=k=>/^home[1-4]$/.test(k);
+const isHome=k=>/^home[1-7]$/.test(k);
 const buildSecs=k=>isHome(k)?8:clamp(Math.round(CK[k].p/300),8,45);
 
 // 채석장은 2층 건물. 문 쪽 앞벽은 평범한 벽이고, 나머지 벽에 광석 블록이 3줄씩 박혀 있어요
@@ -534,6 +537,10 @@ const B={
   home1(g){hall(g,{W:5.9,D:5.9,wall:MT('planks',0xf0e0c8),corner:MT('log'),roof:MT('planks',0x9a5a3c),layers:5});bx(g,.5,2,.5,MT('cobble'),1.8,3.05,-1.4)},
   home2(g){hall(g,{W:7.9,D:7.9,wall:MT('planks',0xfff4e0),corner:MT('log'),roof:MT('planks',0x6a8aa8),layers:6,floor:MT('planks',0xd0a070)});bx(g,.6,2.2,.6,MT('cobble'),2.6,3.05,-2.4)},
   home3(g){hall(g,{W:7.9,D:7.9,wall:MT('bricks',0xf4e8e0),up:1,roof:MT('planks',0x7a3a3a),layers:6,floor:MT('planks',0xa87850)})},
+  home5(g){hall(g,{W:11.9,D:11.9,H:3,wall:MT('bricks',0xfff0e8),corner:MT('stonebrick'),up:1,roof:MT('planks',0x2f5a3a),layers:7,trim:MT('planks',0xf4f0e8),floor:MT('planks',0xb07a48)});bx(g,.8,2.4,.8,MT('bricks'),4.2,6.6,-3.6)},
+  home6(g){hall(g,{W:13.9,D:13.9,H:3.4,wall:MT('marble',0xf4f0ea),corner:MT('stonebrick',0xd8d0c0),up:1,roof:MT('planks',0x6a2a2a),layers:8,trim:MT('planks',0xffffff),floor:MT('planks',0x8a5a38)});bx(g,1,2.6,1,MT('bricks',0xd8c8c0),5,6.9,-4.5)},
+  home7(g){hall(g,{W:15.9,D:15.9,H:3.6,wall:MT('stonebrick',0xfaf6ee),corner:MT('marble',0xf5d76e),up:1,roof:MT('planks',0x2a3a6a),layers:9,trim:MT('marble',0xffffff),floor:MT('marble',0xe8dcc8)});
+    for(const x of[-1,1])for(const z of[-1,1]){bx(g,1.4,2.2,1.4,MT('stonebrick',0xfaf6ee),x*7.2,7.2,z*7.2);bx(g,1.6,.3,1.6,MT('marble',0xf5d76e),x*7.2,9.4,z*7.2)}},
   home4(g){hall(g,{W:9.9,D:9.9,H:3,wall:MT('stonebrick',0xf0ece4),corner:MT('log'),up:1,roof:MT('planks',0x3a4a6a),layers:7,trim:MT('planks',0xffffff),floor:MT('planks',0x9a6a40)})},
   house(g,s){hall(g,{W:5.9,D:5.9,wall:MT('planks',pick([0xffffff,0xf0e0c8,0xd8c0a0],s)),corner:MT('log'),roof:MT('planks',pick([0x9a5a3c,0x6a8aa8,0x7a9a5a,0x8a6a4a],s>>2)),layers:5});bx(g,.5,2,.5,MT('cobble'),1.8,3.05,-1.4)},
   house2(g,s){hall(g,{W:5.9,D:5.9,wall:MT('bricks',pick([0xffffff,0xe8d8d0,0xd0c0c0],s)),up:1,roof:MT('planks',pick([0x6a4a3a,0x4a5a7a,0x7a3a3a],s>>2)),layers:5,floor:MT('planks',0xa87850)})},
