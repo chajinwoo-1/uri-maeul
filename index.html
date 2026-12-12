@@ -195,7 +195,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='19';
+const VER='20';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -290,6 +290,9 @@ const CAT=[
   {k:'t_bath',n:'하늘색 욕실 타일',ic:'🟦',c:'타일',w:1,d:1,p:25,fine:1,tile:1,tx:'check',col:0xa8dcef},
   {k:'t_yellow',n:'노란 타일',ic:'🟨',c:'타일',w:1,d:1,p:20,fine:1,tile:1,tx:'marble',col:0xf5d76e},
 ];
+// 물가: 모든 건물·물건·도구 값을 1.5배로 (팔 때 값인 광석·물고기는 그대로)
+const PRICE_UP=1.5,up=v=>v?Math.round(v*PRICE_UP/10)*10:v;
+CAT.forEach(c=>{c.p0=c.p;c.p=up(c.p)});
 const CK=Object.fromEntries(CAT.map(c=>[c.k,c]));
 const WALKABLE=new Set(['road','walk','plaza']);
 
@@ -328,11 +331,11 @@ const MAXHP=20;
 // 가방에 들어가는 것들
 const ITEMS={};
 ORES.forEach((o,i)=>ITEMS['o'+i]={n:o.n,ic:o.ic,stack:64,sell:o.p,ore:i});
-PICKS.forEach((p,i)=>ITEMS['pk'+i]={n:p.n,ic:'⛏️',stack:1,pick:i,price:p.cost||50,col:p.c,dur:p.dur});
-SWORDS.forEach((w,i)=>ITEMS['sw'+i]={n:w.n,ic:'🗡️',stack:1,sword:i,dmg:w.dmg,price:w.cost,col:w.c,dur:w.dur});
+PICKS.forEach((p,i)=>ITEMS['pk'+i]={n:p.n,ic:'⛏️',stack:1,pick:i,price:up(p.cost||50),col:p.c,dur:p.dur});
+SWORDS.forEach((w,i)=>ITEMS['sw'+i]={n:w.n,ic:'🗡️',stack:1,sword:i,dmg:w.dmg,price:up(w.cost),col:w.c,dur:w.dur});
 Object.assign(ITEMS,{
-  apple:{n:'사과',ic:'🍎',stack:64,food:4,price:20,col:0xd0302a},
-  bread:{n:'빵',ic:'🍞',stack:64,food:8,price:40,col:0xc8903a},
+  apple:{n:'사과',ic:'🍎',stack:64,food:4,price:30,col:0xd0302a},
+  bread:{n:'빵',ic:'🍞',stack:64,food:8,price:60,col:0xc8903a},
   flesh:{n:'썩은 살',ic:'🥩',stack:64,sell:15,col:0x8a5a3a},
   string:{n:'거미줄',ic:'🕸️',stack:64,sell:20,col:0xeeeeee},
   bone:{n:'뼈',ic:'🦴',stack:64,sell:25,col:0xf0ead8},
@@ -341,14 +344,14 @@ Object.assign(ITEMS,{
 const RODS=[{n:'나무 낚싯대',c:0xa07a4a,cost:150,dur:80,luck:0},{n:'철 낚싯대',c:0xd6dadf,cost:1500,dur:200,luck:1},{n:'황금 낚싯대',c:0xf5c518,cost:6000,dur:400,luck:2}];
 // 도끼: pw 가 클수록 나무를 적게 때려도 넘어가요 (나무 체력 12)
 const AXES=[{n:'나무 도끼',c:0xa07a4a,cost:100,dur:80,pw:2,dmg:3},{n:'돌 도끼',c:0x9a9a9a,cost:400,dur:150,pw:3,dmg:4},{n:'철 도끼',c:0xe0e4e8,cost:1500,dur:300,pw:4,dmg:5},{n:'금 도끼',c:0xf5c518,cost:4000,dur:500,pw:5,dmg:6},{n:'에메랄드 도끼',c:0x17d36b,cost:12000,dur:1200,pw:6,dmg:8}];
-AXES.forEach((a,i)=>ITEMS['ax'+i]={n:a.n,ic:'🪓',stack:1,axe:i,pw:a.pw,dmg:a.dmg,price:a.cost,col:a.c,dur:a.dur});
+AXES.forEach((a,i)=>ITEMS['ax'+i]={n:a.n,ic:'🪓',stack:1,axe:i,pw:a.pw,dmg:a.dmg,price:up(a.cost),col:a.c,dur:a.dur});
 ITEMS.wood={n:'원목',ic:'🪵',stack:64,sell:6,col:0x8a6040};
 const TREE_HP=12,TREES=new Set(['tree','pine']);
 // 건물 재료: 원목·돌
 const MATS={home2:{wood:10,o0:5},home3:{wood:20,o0:15},home4:{wood:35,o0:25},home5:{wood:50,o0:40},home6:{wood:80,o0:60},home7:{wood:120,o0:100}};
-const matOf=k=>{const c=CK[k];if(!c||c.c!=='건물'||!c.p)return null;return MATS[k]||{wood:Math.ceil(c.p/250),o0:Math.ceil(c.p/300)}};
+const matOf=k=>{const c=CK[k];if(!c||c.c!=='건물'||!c.p)return null;return MATS[k]||{wood:Math.ceil(c.p0/250),o0:Math.ceil(c.p0/300)}};
 const matsOk=(have,m)=>!m||Object.keys(m).every(k=>((have&&have[k])|0)>=m[k]);
-RODS.forEach((r,i)=>ITEMS['rod'+i]={n:r.n,ic:'🎣',stack:1,rod:i,luck:r.luck,price:r.cost,col:r.c,dur:r.dur});
+RODS.forEach((r,i)=>ITEMS['rod'+i]={n:r.n,ic:'🎣',stack:1,rod:i,luck:r.luck,price:up(r.cost),col:r.c,dur:r.dur});
 // 물고기: 잘 잡히는 것(w 큼)은 싸고, 귀한 것은 비싸고 입질이 짧아요(win 초)
 const FISH=[
   {k:'f0',n:'피라미',ic:'🐟',sell:5,w:40,win:1.5,col:0xb8c4cc,food:2},
@@ -1119,23 +1122,28 @@ const isWaterK=k=>k==='water'||k==='pond';
 function aimWater(){ray.setFromCamera(CENTER,camera);plane.constant=-.1;if(!ray.ray.intersectPlane(plane,hit))return null;const d=hit.distanceTo(camera.position);if(d>15||d<1.2)return null;
   if(!isWaterK(kindAt(tileOf(hit.x),tileOf(hit.z))))return null;return hit.clone()}
 function pickFish(luck){const ws=FISH.map(f=>f.junk?f.w/(1+luck):f.w*Math.pow(1+luck*.25,f.rank));let r=Math.random()*ws.reduce((a,b)=>a+b,0);for(let i=0;i<FISH.length;i++){r-=ws[i];if(r<=0)return FISH[i]}return FISH[0]}
+const fishWait=(f,luck)=>(5+Math.random()*9+f.rank*1.6)/(1+luck*.15);
+const biteWin=f=>Math.max(.35,f.win*.55);
 function castRod(){const d=itemDef(heldK());if(isBroken(held())){toast('🎣 낚싯대가 부서졌어요. ⚒️ 대장간에서 고쳐 주세요');return true}
   const p=aimWater();if(!p){toast('🎣 강물을 보고 던져 주세요');return true}
-  const f=pickFish(d.luck),wait=(2+Math.random()*4+f.rank*.7)/(1+d.luck*.2);
+  const f=pickFish(d.luck),wait=fishWait(f,d.luck);
   const bob=new THREE.Mesh(bobGeo,bobMat);bob.position.copy(p);bob.position.y=.14;scene.add(bob);
   const lg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);const line=new THREE.Line(lg,lineMat);line.frustumCulled=false;scene.add(line);
-  fish={phase:'wait',p,f,t:performance.now()+wait*1000,bob,line,k:heldK(),slot:sel};beep(600,300,.15,'sine',.06);chipBurst(p,0x9fd3e6,4);return true}
+  fish={phase:'wait',p,f,t:performance.now()+wait*1000,fake:performance.now()+1500+Math.random()*3000,bob,line,k:heldK(),slot:sel};beep(600,300,.15,'sine',.06);chipBurst(p,0x9fd3e6,4);return true}
 function endFish(){if(!fish)return;scene.remove(fish.bob);scene.remove(fish.line);fish.line.geometry.dispose();fish=null}
-function reelIn(){if(!fish)return;const f=fish.f;
+function reelIn(){if(!fish)return;const f=fish.f,nib=fish.nib;
+  if(fish.phase==='bite'&&Math.random()<f.rank*.07/(1+itemDef(fish.k).luck*.5)){endFish();wearHeld(1);toast(`💨 ${f.ic} 큰 녀석이었는데 줄을 끊고 도망갔어요…`);beep(220,120,.2,'sawtooth',.05);return}
   if(fish.phase==='bite'){endFish();wearHeld(1);giveMe(f.k,1,true);chipBurst(camera.position.clone().add(new THREE.Vector3(0,-.5,0)),0x9fd3e6,6);
     if(f.junk)toast('👢 낡은 장화가 걸렸어요… (1원)');else{const st=f.rank>=6?'🌟🌟🌟':f.rank>=4?'🌟🌟':f.rank>=2?'🌟':'';toast(`🎣 ${f.ic} ${f.n}을(를) 낚았어요! ${st} (팔면 ${won(f.sell)})`);if(f.rank>=6&&code)pub(TP+code+'/all',{t:'chat',id:MYID,n:me.name,c:me.color,text:`🎣 ${f.n}을(를) 낚았어요!`})}
     ding(Math.min(4,f.rank))}
-  else{endFish();toast('🎣 너무 일찍 당겼어요');beep(300,200,.12,'sine',.05)}}
+  else{endFish();toast(nib?'🎣 살짝 건드린 거였어요. 쑥 들어갈 때 당겨요':'🎣 너무 일찍 당겼어요');beep(300,200,.12,'sine',.05)}}
 function updFish(){if(!fish)return;const now=performance.now();
   if(heldK()!==fish.k||sel!==fish.slot||winKind||dead||Math.hypot(fish.p.x-me.x,fish.p.z-me.z)>17){endFish();return}
   const b=fish.bob;b.position.y=.14+Math.sin(now/300)*.025;
-  if(fish.phase==='wait'&&now>=fish.t){fish.phase='bite';fish.until=now+fish.f.win*1000;beep(900,700,.08,'square',.07);beep(900,700,.08,'square',.07,.12);chipBurst(fish.p,0xcfe8f0,8)}
-  if(fish.phase==='bite'){b.position.y=.02+Math.sin(now/45)*.05;if(now>fish.until){fish.phase='wait';fish.f=pickFish(itemDef(fish.k).luck);fish.t=now+(2+Math.random()*4+fish.f.rank*.7)*1000;toast('🐟 물고기가 도망갔어요…')}}
+  if(fish.phase==='wait'&&now<fish.t-600&&now>=fish.fake){fish.fake=now+1800+Math.random()*3500;fish.nibUntil=now+260;beep(700,650,.05,'sine',.04)}
+  fish.nib=fish.phase==='wait'&&now<(fish.nibUntil||0);if(fish.nib)b.position.y=.1+Math.sin(now/40)*.02;
+  if(fish.phase==='wait'&&now>=fish.t){fish.phase='bite';fish.until=now+biteWin(fish.f)*1000;beep(900,700,.08,'square',.07);beep(900,700,.08,'square',.07,.12);chipBurst(fish.p,0xcfe8f0,8)}
+  if(fish.phase==='bite'){b.position.y=.02+Math.sin(now/45)*.05;if(now>fish.until){fish.phase='wait';fish.f=pickFish(itemDef(fish.k).luck);fish.t=now+fishWait(fish.f,itemDef(fish.k).luck)*1000;fish.fake=now+1500+Math.random()*3000;toast('🐟 물고기가 도망갔어요…')}}
   const a=camera.localToWorld(tmpV.set(.3,-.05,-1.4)).clone();const pa=fish.line.geometry.attributes.position;pa.setXYZ(0,a.x,a.y,a.z);pa.setXYZ(1,b.position.x,b.position.y+.08,b.position.z);pa.needsUpdate=true}
 function useAction(){
   if(!W||dead)return;
@@ -1194,7 +1202,7 @@ function itemInfo(k){const d=itemDef(k),c=CK[k];
   if(d.pick!=null)return`${ORES[d.pick].n}까지 캐요 · 더 빨리 캐요 · 내구도 ${d.dur}`;if(d.sword!=null)return`공격력 ${d.dmg} · 내구도 ${d.dur}`;if(d.axe!=null)return`나무를 ${Math.ceil(TREE_HP/d.pw)}번 때리면 넘어가요 · 공격력 ${d.dmg} · 내구도 ${d.dur}`;if(d.rod!=null)return`강가에서 낚시 · 귀한 물고기 확률 ${['보통','높음','아주 높음'][d.rod]} · 내구도 ${d.dur}`;if(d.food)return`먹으면 ❤ +${d.food/2}`;
   if(c&&c.fine)return c.tile?'바닥 타일 · 1m 칸':`가구 · ${c.w}×${c.d}m`;if(c)return`${c.w}×${c.d}칸`;return''}
 // 대장간: 수리값은 닳은 만큼, 강화값은 다음 도구 값에서 지금 도구 값의 절반을 뺀 만큼
-const repairCost=(k,u)=>{const d=itemDef(k);if(!d||!d.dur)return 0;const left=u??d.dur;if(left>=d.dur)return 0;return Math.max(10,Math.ceil((d.dur-left)/d.dur*Math.max(d.price,100)*.4))};
+const repairCost=(k,u)=>{const d=itemDef(k);if(!d||!d.dur)return 0;const left=u??d.dur;if(left>=d.dur)return 0;return Math.max(30,Math.ceil((d.dur-left)/d.dur*Math.max(d.price,150)*.6))};
 const nextTool=k=>{const d=itemDef(k);if(!d)return null;if(d.pick!=null)return ITEMS['pk'+(d.pick+1)]?'pk'+(d.pick+1):null;if(d.sword!=null)return ITEMS['sw'+(d.sword+1)]?'sw'+(d.sword+1):null;if(d.rod!=null)return ITEMS['rod'+(d.rod+1)]?'rod'+(d.rod+1):null;if(d.axe!=null)return ITEMS['ax'+(d.axe+1)]?'ax'+(d.axe+1):null;return null};
 const upCost=k=>{const n=nextTool(k);return n?Math.max(0,ITEMS[n].price-Math.floor(itemDef(k).price/2)):0};
 function renderSmith(){
