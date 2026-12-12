@@ -30,6 +30,9 @@ input:focus{border-color:#3d8b4f}
 #colors{display:flex;gap:8px}
 #colors span{width:30px;height:30px;border-radius:6px;cursor:pointer;border:3px solid transparent}
 #colors span.on{border-color:#1d2a35}
+#faces{display:flex;gap:6px;flex-wrap:wrap}
+#faces button{padding:6px 10px;font-size:14px}
+#faces button.on{background:#1d2a35;color:#fff}
 #saved{margin-top:6px;display:flex;flex-direction:column;gap:6px}
 #saved .sv{display:flex;align-items:center;gap:8px;background:#f2f5f8;border-radius:8px;padding:6px 6px 6px 12px;font-size:14px}
 #saved .sv span{flex:1}
@@ -142,6 +145,8 @@ input:focus{border-color:#3d8b4f}
     <input id="myname" maxlength="10" placeholder="이름을 적어 주세요" style="width:100%">
     <label>내 캐릭터 색</label>
     <div id="colors"></div>
+    <label>내 얼굴</label>
+    <div id="faces"></div>
     <label>새로 시작하기</label>
     <button class="main" id="create" style="width:100%">새 마을 만들기 (내가 방장)</button>
     <div id="savedwrap" class="hide">
@@ -201,7 +206,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='27';
+const VER='28';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -218,6 +223,9 @@ const CAT=[
   {k:'tree',n:'네모 나무',ic:'🌳',c:'길·자연',w:1,d:1,p:100},
   {k:'bush',n:'덤불',ic:'🌿',c:'길·자연',w:1,d:1,p:50},
   {k:'campfire',n:'모닥불',ic:'🏕️',c:'길·자연',w:1,d:1,p:80},
+  {k:'farm',n:'밭',ic:'🟫',c:'농사',w:1,d:1,p:40},
+  {k:'chest',n:'보관 상자',ic:'📦',c:'가구',w:1,d:1,p:150,fine:1},
+  {k:'nhouse',n:'마을 사람 집',ic:'🏡',c:'건물',w:2,d:2,p:0,solid:1,noOrder:1},
   {k:'flower',n:'꽃밭',ic:'🌷',c:'길·자연',w:1,d:1,p:120},
   {k:'water',n:'강물',ic:'🌊',c:'길·자연',w:1,d:1,p:60,solid:1},
   {k:'pond',n:'연못',ic:'💧',c:'길·자연',w:2,d:2,p:400,solid:1},
@@ -368,6 +376,17 @@ const RODS=[{n:'나무 낚싯대',c:0xa07a4a,cost:150,dur:80,luck:0},{n:'철 낚
 const AXES=[{n:'나무 도끼',c:0xa07a4a,cost:100,dur:80,pw:2,dmg:3},{n:'돌 도끼',c:0x9a9a9a,cost:400,dur:150,pw:3,dmg:4},{n:'철 도끼',c:0xe0e4e8,cost:1500,dur:300,pw:4,dmg:5},{n:'금 도끼',c:0xf5c518,cost:4000,dur:500,pw:5,dmg:6},{n:'에메랄드 도끼',c:0x17d36b,cost:12000,dur:1200,pw:6,dmg:8}];
 AXES.forEach((a,i)=>ITEMS['ax'+i]={n:a.n,ic:'🪓',stack:1,axe:i,pw:a.pw,dmg:a.dmg,price:up(a.cost),col:a.c,dur:a.dur});
 ITEMS.wood={n:'원목',ic:'🪵',stack:64,sell:6,col:0x8a6040};
+// 농사: 씨앗을 밭에 심으면 시간이 지나 자라요 (secs 초)
+const CROPS={wheat:{n:'밀',ic:'🌾',secs:150,seed:'s_wheat',out:'wheat',on:[1,2],sn:[1,2],col:0xe8c24a},carrot:{n:'당근',ic:'🥕',secs:200,seed:'s_carrot',out:'carrot',on:[2,3],sn:[0,1],col:0xf08a24},potato:{n:'감자',ic:'🥔',secs:200,seed:'s_potato',out:'potato',on:[2,3],sn:[0,1],col:0xc8a060}};
+Object.assign(ITEMS,{
+  s_wheat:{n:'밀 씨앗',ic:'🌱',stack:64,price:10,col:0x9ac24a,seed:'wheat'},
+  s_carrot:{n:'당근 씨앗',ic:'🌱',stack:64,price:20,col:0xf0a050,seed:'carrot'},
+  s_potato:{n:'씨감자',ic:'🌱',stack:64,price:20,col:0xb89060,seed:'potato'},
+  wheat:{n:'밀',ic:'🌾',stack:64,sell:8,col:0xe8c24a,raw:'bread',rawN:3},
+  carrot:{n:'당근',ic:'🥕',stack:64,food:3,sell:10,col:0xf08a24},
+  potato:{n:'감자',ic:'🥔',stack:64,food:1,sell:8,col:0xc8a060,raw:'bpotato'},
+  bpotato:{n:'구운 감자',ic:'🥔',stack:64,food:5,sell:20,col:0xa0702a,cooked:1},
+});
 const TREE_HP=12,TREES=new Set(['tree','pine']);
 // 건물 재료: 원목·돌
 const MATS={home2:{wood:10,o0:5},home3:{wood:20,o0:15},home4:{wood:35,o0:25},home5:{wood:50,o0:40},home6:{wood:80,o0:60},home7:{wood:120,o0:100}};
@@ -544,7 +563,7 @@ const awning=(g,W,hd,y,c)=>{const n=Math.round(W/.65);for(let i=0;i<n;i++)bx(g,W
 // 상점·건축 사무소 안쪽: 계산대와 점원 (오른쪽 클릭하면 창이 열려요)
 function clerk(g,o,kind,col){
   const z=-o.hd+1.5,ms=[bx(g,2.6,1,.6,MT('planks',0x9a7050),0,0,z),bx(g,2.8,.08,.8,MT('marble'),0,1,z)];
-  const av=avatar(col,null,1,null);av.position.set(0,0,z-.85);g.add(av);av.traverse(m=>{if(m.isMesh)ms.push(m)});
+  const av=avatar(col,null,1,null,(o.W*7|0)%4,HAIRS[(o.W*3|0)%HAIRS.length],5);av.position.set(0,0,z-.85);g.add(av);av.traverse(m=>{if(m.isMesh)ms.push(m)});
   g.userData.use={kind,meshes:ms};
   const sg=label(kind==='shop'?'🛒 오른쪽 클릭: 물건 사고팔기':kind==='smith'?'🔨 오른쪽 클릭: 도구 수리·강화':'📜 오른쪽 클릭: 건물 의뢰','rgba(255,255,255,.92)','#2f6e3d',384);sg.material.depthTest=true;sg.scale.multiplyScalar(.6);sg.position.set(0,2.45,z);g.add(sg);
 }
@@ -575,6 +594,14 @@ const B={
     [[1.9,.7,.9],[1.5,.7,1.6],[1.1,.6,2.3],[.6,.6,2.9]].forEach(([w,h,y])=>bx(g,w,h,w,lm,0,y,0))},
   tree(g,s){const k=.85+(s%4)*.08;g.scale.setScalar(k);bx(g,.5,2,.5,MT('log'),0,0,0);const lm=MT('leaves',pick([0xffffff,0xd8f0c0,0xc8e8a8],s));
     bx(g,2,1.3,2,lm,0,1.5,0);bx(g,1.2,.8,1.2,lm,0,2.8,0)},
+  farm(g){const so=MT('sand',0x6a4628);bx(g,1.96,.12,1.96,so,0,0,0);for(let i=0;i<4;i++)bx(g,1.9,.05,.18,MT('sand',0x4a3018),0,.12,-.72+i*.48,false)},
+  chest(g){const w=MT('planks',0xb07a3a),d=MT('log',0x6a4420);bx(g,.86,.56,.6,w,0,0,0);bx(g,.9,.08,.64,d,0,.56,0);bx(g,.9,.06,.64,d,0,.25,0);for(const x of[-.43,.43])for(const z of[-.3,.3])bx(g,.06,.64,.06,d,x,0,z);bx(g,.12,.16,.04,0xd4af37,0,.4,.31,false)},
+  nhouse(g,s){const wc=[0xf3e2c3,0xd8e8f0,0xf0d0d0,0xe0f0d0,0xf5e6a8][s%5],rc=[0xb5523b,0x4a6fa5,0x5a8a4a,0x8a5a3a,0x7a4a8a][(s>>2)%5];
+    const wm=MT('planks',wc),lg=MT('log');bx(g,3.2,2.4,3.2,wm,0,0,0);for(const x of[-1.6,1.6])for(const z of[-1.6,1.6])bx(g,.3,2.5,.3,lg,x,0,z);
+    bx(g,3.5,.2,3.5,MT('planks',0x7a5a3a),0,2.4,0);stepRoof(g,3.4,3.4,2.6,MT('planks',rc),4,.4);
+    bx(g,.9,1.7,.08,MT('planks',0x6a4420),0,0,1.62);bx(g,.08,.08,.06,0xd4af37,.3,.85,1.68,false);
+    for(const x of[-1.05,1.05]){bx(g,.6,.6,.06,glassMat,x,1.1,1.62,false);bx(g,.7,.08,.1,lg,x,1.05,1.64)}
+    bx(g,.5,.5,.06,glassMat,1.62,1.1,0,false);bx(g,.5,.5,.06,glassMat,-1.62,1.1,0,false);bx(g,.3,.7,.3,MT('stonebrick'),1,3.2,-.8)},
   campfire(g){const lg=MT('log',0x6a4a2a);bx(g,1.1,.18,.22,lg,0,0,-.2);bx(g,1.1,.18,.22,lg,0,0,.2);bx(g,.22,.18,1.1,lg,-.2,.18,0);bx(g,.22,.18,1.1,lg,.2,.18,0);
     bx(g,.4,.5,.4,flameMat,0,.3,0,false);bx(g,.22,.75,.22,flameMat2,.05,.3,-.04,false);bx(g,.16,.4,.16,flameMat,-.14,.3,.12,false);for(const [x,z] of [[-.55,-.55],[.55,-.55],[-.55,.55],[.55,.55],[0,-.6],[0,.6],[-.6,0],[.6,0]])bx(g,.2,.14,.2,MT('cobble'),x,0,z)},
   bush(g,s){const lm=MT('leaves');bx(g,1,.8,1,lm,-.2,0,.1);bx(g,.7,.6,.7,lm,.35,0,-.25);if(s%2)bx(g,.2,.2,.2,0xff7aa8,.1,.8,.2)},
@@ -771,7 +798,7 @@ function drawObj(id){
   if(objs[id])scene.remove(objs[id]);delete rockObjs[id];
   const scaf=!c.fine&&it[5]>Date.now();
   const g=makeObj(k,r,(x*31+z*17)|0,x,z,scaf);placeGroup(g,c,x,z,r,c.fine?(it[5]|0):0);scene.add(g);objs[id]=g;
-  if(scaf)scafLabel(id);else if(k==='quarry')syncRocks(id);
+  if(scaf)scafLabel(id);else if(k==='quarry')syncRocks(id);else if(k==='farm')drawCrop(id);
 }
 function scafLabel(id){const g=objs[id],it=W.items[id];if(!g||!it)return;if(g.userData.lb)g.remove(g.userData.lb);
   const tot=buildSecs(it[0])*1000,pc=clamp(Math.floor(100-(it[5]-Date.now())/tot*100),0,99);
@@ -805,26 +832,41 @@ function rebuildAll(){
   W.rocks=W.rocks||{};W.pl=W.pl||{};occ.fill(0);for(const L of FL){L[0].fill(0);L[1].fill(0)}
   const ids=Object.keys(W.items).filter(id=>CK[W.items[id][0]]);
   for(const id of ids)if(!CK[W.items[id][0]].fine)addObj(id);for(const id of ids)if(CK[W.items[id][0]].fine)addObj(id);
-  refreshRoads(0,0,N-1,N-1);npcRecount();hud();
+  W.crops=W.crops||{};W.chests=W.chests||{};W.qn=W.qn||{};
+  refreshRoads(0,0,N-1,N-1);npcRecount();syncQNpcs();hud();
 }
 function applyOps(ops){
   let x0=N,z0=N,x1=-1,z1=-1;
   for(const op of ops){
     if(op.o==='rock'){const s=W.rocks[op.q];if(typeof s==='string'&&op.s>=0&&op.s<s.length){W.rocks[op.q]=setCh(s,op.s,op.v?'1':'0');syncRocks(op.q)}continue}
     if(op.o==='time'){W.toff=+op.v||0;continue}
+    if(op.o==='crop'){W.crops=W.crops||{};if(op.v)W.crops[op.id]=op.v;else delete W.crops[op.id];drawCrop(op.id);continue}
+    if(op.o==='chest'){W.chests=W.chests||{};if(op.v&&op.v.length)W.chests[op.id]=op.v;else delete W.chests[op.id];if(winKind==='chest'&&openChestId===op.id)renderShop();continue}
+    if(op.o==='qn'){W.qn=op.v||{};syncQNpcs();continue}
     if(op.o==='rocks'){if(typeof op.v==='string'){W.rocks[op.q]=op.v;syncRocks(op.q)}continue}
     const it=op.o==='add'?op.it:W.items[op.id];if(!it||!CK[it[0]])continue;
+    if(op.o==='del'){if(W.crops)delete W.crops[op.id];if(W.chests)delete W.chests[op.id]}
     if(CK[it[0]].fine){if(op.o==='add'){W.items[op.id]=op.it;addObj(op.id)}else{removeObj(op.id);delete W.items[op.id]}continue}
     const [fw,fd]=foot(CK[it[0]],it[3]);x0=Math.min(x0,it[1]-1);z0=Math.min(z0,it[2]-1);x1=Math.max(x1,it[1]+fw);z1=Math.max(z1,it[2]+fd);
     if(op.o==='add'){W.items[op.id]=op.it;addObj(op.id)}else{if(Array.isArray(op.fall)&&objs[op.id]){const g=objs[op.id];delete objs[op.id];const ax=new THREE.Vector3(+op.fall[1]||0,0,-(+op.fall[0]||0));if(ax.lengthSq()<1e-6)ax.set(1,0,0);fallers.push({g,ax:ax.normalize(),t:0})}removeObj(op.id);delete W.items[op.id];delete W.rocks[op.id]}
   }
-  if(x1>=0){refreshRoads(x0,z0,x1,z1);npcRecount()}hud();if(isHost)saveSoon();
+  if(x1>=0){refreshRoads(x0,z0,x1,z1);npcRecount();syncQNpcs()}hud();if(isHost)saveSoon();
 }
+// ---------- 농사 ----------
+const cropStage=v=>{if(!v)return -1;const C=CROPS[v[0]];if(!C)return -1;return clamp(Math.floor((Date.now()-v[1])/(C.secs*1000)*3),0,3)};   // 0~2 자라는 중, 3 다 자람
+const cropProg=v=>{const C=CROPS[v[0]];return clamp((Date.now()-v[1])/(C.secs*1000),0,1)};
+function drawCrop(id){const g=objs[id];if(!g)return;const v=W.crops&&W.crops[id],st=cropStage(v);if(g.userData.cst===st+':'+(v&&v[0]))return;g.userData.cst=st+':'+(v&&v[0]);
+  if(g.userData.crop){g.remove(g.userData.crop);g.userData.crop=null}if(st<0)return;const C=CROPS[v[0]],cg=new THREE.Group();const lf=M(st<3?0x5cbf3a:v[0]==='wheat'?0xd8b440:0x4aa82a);
+  for(let i=0;i<3;i++)for(let j=0;j<3;j++){const x=-.6+i*.6,z=-.6+j*.6,h=[.15,.35,.6,v[0]==='wheat'?.85:.5][st];
+    if(v[0]==='wheat'){bx(cg,.1,h,.1,lf,x,.12,z,false);if(st===3)bx(cg,.16,.22,.16,M(0xe8c24a),x,.12+h-.1,z,false)}
+    else{bx(cg,.22,h*.7,.22,lf,x,.12,z,false);if(st===3)bx(cg,.16,.14,.16,M(C.col),x,.08,z,false)}}
+  g.add(cg);g.userData.crop=cg}
+function cropTick(){if(!W||!W.crops)return;for(const id in W.crops)drawCrop(id)}
 // 공사가 끝난 건물은 진짜 건물로 바꿔 그려요
 let scafN=0;
 function buildTick(){if(!W)return;const now=Date.now();scafN++;
   for(const id in objs){if(!objs[id].userData.scaf)continue;const it=W.items[id];if(!it)continue;
-    if(it[5]<=now){drawObj(id);npcRecount();if(it[4]===me.name){toast(`🏗️ ${CK[it[0]].n} 공사가 끝났어요!`);ding(3)}}
+    if(it[5]<=now){drawObj(id);npcRecount();syncQNpcs();if(it[4]===me.name){toast(`🏗️ ${CK[it[0]].n} 공사가 끝났어요!`);ding(3)}}
     else if(scafN%2===0)scafLabel(id)}}
 function newVillage(c,host){
   const items={};let nid=1;const add=(k,x,z,r=0)=>{items[nid++]=[k,x,z,r,host]};
@@ -896,14 +938,33 @@ function axeModel(lv){const g=new THREE.Group();bx(g,.07,.07,.95,MT('log'),0,-.0
 function rodModel(lv){const g=new THREE.Group();bx(g,.06,.06,1.5,MT('log'),0,-.03,.6);bx(g,.04,.04,.4,M(RODS[lv].c),0,-.02,1.5);bx(g,.12,.12,.08,0x333333,.07,-.11,.2);bx(g,.015,.015,.015,0xffffff,0,0,1.72);return g}
 function itemModel(k){const d=itemDef(k),g=new THREE.Group();if(!d)return g;if(d.pick!=null)return pickaxeModel(d.pick);if(d.sword!=null)return swordModel(d.sword);if(d.rod!=null)return rodModel(d.rod);if(d.axe!=null)return axeModel(d.axe);
   bx(g,.3,.3,.3,d.ore!=null?oreMat[d.ore]:M(d.col||0xb08a55),0,-.15,.35);return g}
-function avatar(color,name,sc=1,held=null){
+const FACES=['평범한','예쁜','잘생긴','못생긴'];
+const HAIRS=[0x2a1a10,0x4a2c18,0x6a4426,0x1a1a1a,0x8a5a2a,0xc8a050,0x3a2a2a];
+function face(g,look,hair,seed=0){const H=hair,F=.245,dark=0x222222,skin=0xf2c9a0;
+  if(look===1){   // 예쁜: 긴 머리·앞머리·큰 눈·속눈썹·볼터치·빨간 입술
+    bx(g,.52,.14,.52,H,0,1.66,0);bx(g,.52,.1,.06,H,0,1.66,.23);bx(g,.08,.62,.5,H,-.27,1.1,0);bx(g,.08,.62,.5,H,.27,1.1,0);bx(g,.52,.78,.1,H,0,.98,-.23);
+    for(const x of[-.11,.11]){bx(g,.12,.11,.02,0xffffff,x,1.45,F);bx(g,.07,.09,.025,0x3a2a6a,x+(x<0?.02:-.02),1.45,F+.002);bx(g,.03,.03,.03,0xffffff,x+(x<0?.035:-.005),1.51,F+.01);bx(g,.14,.03,.02,dark,x,1.565,F)}
+    bx(g,.08,.04,.02,0xf59aa8,-.17,1.38,F);bx(g,.08,.04,.02,0xf59aa8,.17,1.38,F);bx(g,.1,.035,.02,0xd8324a,0,1.33,F);
+    if(seed%2)bx(g,.12,.08,.08,0xff6fa0,.2,1.7,.12)}   // 리본
+  else if(look===2){   // 잘생긴: 단정한 머리·짙은 눈썹·오똑한 코·미소
+    bx(g,.5,.12,.5,H,0,1.68,0);bx(g,.5,.12,.08,H,.0,1.66,.22);bx(g,.2,.08,.1,H,.12,1.76,.18);bx(g,.5,.3,.1,H,0,1.42,-.21);bx(g,.06,.18,.5,H,-.25,1.5,0);bx(g,.06,.18,.5,H,.25,1.5,0);
+    for(const x of[-.11,.11]){bx(g,.11,.07,.02,0xffffff,x,1.48,F);bx(g,.06,.07,.025,0x2a1a10,x,1.48,F+.002);bx(g,.14,.04,.02,0x2a1a10,x,1.575,F)}
+    bx(g,.06,.1,.06,0xe8b890,0,1.38,F+.02);bx(g,.14,.03,.02,0x9a4a3a,0,1.33,F);bx(g,.03,.03,.02,0x9a4a3a,-.08,1.345,F);bx(g,.03,.03,.02,0x9a4a3a,.08,1.345,F)}
+  else if(look===3){   // 못생긴: 삐죽 머리·짝눈·일자 눈썹·주먹코·뻐드렁니·점
+    bx(g,.5,.08,.5,H,0,1.7,0);for(let i=0;i<5;i++)bx(g,.08,.1+((seed>>i)&1)*.1,.08,H,-.2+i*.1,1.78,-.1+((seed>>(i+2))&1)*.15);bx(g,.5,.25,.1,H,0,1.45,-.21);
+    bx(g,.1,.1,.02,0xffffff,-.12,1.46,F);bx(g,.05,.05,.025,dark,-.1,1.48,F+.002);bx(g,.07,.06,.02,0xffffff,.12,1.5,F);bx(g,.04,.04,.025,dark,.13,1.51,F+.002);
+    bx(g,.34,.05,.02,0x1a1a1a,0,1.58,F);bx(g,.14,.13,.1,0xe0907a,0,1.35,F+.03);bx(g,.18,.04,.02,0x6a2a2a,.03,1.3,F);bx(g,.05,.06,.02,0xffffee,-.02,1.26,F+.005);
+    bx(g,.04,.04,.02,0x5a3a2a,.17,1.38,F);for(let i=0;i<4;i++)bx(g,.025,.025,.02,0xc08060,-.17+((seed>>i)&1)*.04,1.4+i*.02,F)}
+  else{   // 평범한
+    bx(g,.5,.14,.5,H,0,1.66,0);bx(g,.5,.3,.1,H,0,1.42,-.21);
+    bx(g,.09,.07,.02,dark,-.11,1.5,F);bx(g,.09,.07,.02,dark,.11,1.5,F);bx(g,.12,.03,.02,0x8a4a3a,0,1.35,F)}}
+function avatar(color,name,sc=1,held=null,look=0,hair=null,seed=0){
   const g=new THREE.Group(),c=new THREE.Color(color).getHex();
   const leg=x=>{const p=new THREE.Group();p.position.set(x,.62,0);bx(p,.22,.62,.24,0x2d3a5a,0,-.62,0);g.add(p);return p};
   const arm=x=>{const p=new THREE.Group();p.position.set(x,1.25,0);bx(p,.18,.58,.2,c,0,-.58,0);bx(p,.17,.12,.19,0xf2c9a0,0,-.68,0);g.add(p);return p};
   const L=leg(-.12),R=leg(.12),AL=arm(-.37),AR=arm(.37);
   bx(g,.52,.66,.3,c,0,.6,0);bx(g,.48,.48,.48,0xf2c9a0,0,1.28,0);
-  bx(g,.5,.14,.5,new THREE.Color(c).multiplyScalar(.45).getHex(),0,1.66,0);bx(g,.5,.3,.1,new THREE.Color(c).multiplyScalar(.45).getHex(),0,1.42,-.21);
-  bx(g,.09,.07,.02,0x222222,-.11,1.5,.245);bx(g,.09,.07,.02,0x222222,.11,1.5,.245);
+  face(g,look|0,hair??new THREE.Color(c).multiplyScalar(.45).getHex(),seed|0);
   g.scale.setScalar(sc);g.userData={L,R,AL,AR,ph:0,hk:null};
   if(held)setAvatarHeld(g,held);
   if(name){const s=label(name,'rgba(20,30,40,.6)','#fff');s.position.y=2.25;g.add(s);g.userData.tag=s}
@@ -922,7 +983,7 @@ function bubble(av,text){
 }
 
 // 나 (1인칭이라 내 몸은 안 보여요)
-const me={onGround:true,x:1,z:3,y:0,vy:0,ry:0,name:'',color:COLORS[0],hp:MAXHP};
+const me={onGround:true,x:1,z:3,y:0,vy:0,ry:0,name:'',color:COLORS[0],hp:MAXHP,face:0};
 const others={};   // id -> {name,color,x,z,y,ry,tx,tz,ty,tr,mv,mi,hp,last,av}
 
 // 손에 든 것 (화면 오른쪽 아래)
@@ -999,7 +1060,7 @@ function npcRecount(){
   if(!W)return;let homes=0;for(const id in W.items)if(CK[W.items[id][0]]?.home&&isDone(W.items[id]))homes++;
   const tiles=walkTiles();const want=tiles.length<2?0:Math.min(24,homes);
   while(npcs.length>want){scene.remove(npcs.pop().av)}
-  while(npcs.length<want){const t=tiles[Math.floor(Math.random()*tiles.length)];npcs.push({av:avatar('#'+NPC_COLORS[npcs.length%8].toString(16).padStart(6,'0'),null,.85,null),from:t,to:t,t:1,ox:(Math.random()-.5),oz:(Math.random()-.5),sp:.6+Math.random()*.4})}
+  while(npcs.length<want){const t=tiles[Math.floor(Math.random()*tiles.length)];npcs.push({av:avatar('#'+NPC_COLORS[npcs.length%8].toString(16).padStart(6,'0'),null,.85,null,Math.floor(Math.random()*4),HAIRS[Math.floor(Math.random()*HAIRS.length)],Math.floor(Math.random()*999)),from:t,to:t,t:1,ox:(Math.random()-.5),oz:(Math.random()-.5),sp:.6+Math.random()*.4})}
 }
 function npcStep(n,dt){
   const ok=([x,z])=>WALKABLE.has(kindAt(x,z));
@@ -1061,7 +1122,7 @@ function renderInv(){
     $('invgrid').innerHTML=[...Array(27)].map((_,j)=>slotHTML(inv[j+9],j+9,cursor===j+9?' cur':'')).join('')+'<div class="gap"></div>'+[...Array(9)].map((_,i)=>slotHTML(inv[i],i,cursor===i?' cur':'')).join('');
     $('invmoney').textContent='🪙 '+won(myMoney());
   }
-  if(winKind==='shop'||winKind==='sell'||winKind==='smith')renderShop();
+  if(winKind==='shop'||winKind==='sell'||winKind==='smith'||winKind==='chest'||winKind==='quest')renderShop();
   const k=heldK();if(k!==handK){handK=k;setHandItem(k);ghostKey=''}
 }
 $('hotbar').addEventListener('mousedown',e=>{const s=e.target.closest('.slot');if(s){e.stopPropagation();setSel(+s.dataset.i)}});
@@ -1091,7 +1152,8 @@ function aimCooker(){const id=aimTake();return id&&W.items[id]&&COOKERS.has(W.it
 let cookT=0;
 function cook(){const s=held(),d=itemDef(s?.[0]);if(!d||!d.raw)return false;const cid=aimCooker();if(!cid)return false;
   const now=performance.now();if(now-cookT<900)return true;cookT=now;
-  const c=ITEMS[d.raw];takeHeld(1);giveMe(d.raw,1,true);renderInv();saveInv();
+  const need=d.rawN||1;if(s[1]<need){toast(`${d.ic} ${d.n} ${need}개가 있어야 구울 수 있어요`);return true}
+  const c=ITEMS[d.raw];takeHeld(need);giveMe(d.raw,1,true);renderInv();saveInv();
   const g=objs[cid];if(g)chipBurst(g.position.clone().setY(.9),0x999999,6);beep(180,140,.25,'sawtooth',.03);beep(900,600,.08,'square',.02,.15);
   toast(`🔥 ${c.ic} ${c.n} 완성! (배 ${c.food/2}칸)`);return true}
 function eat(){const d=itemDef(heldK());if(!d||!d.food)return false;if(food>=MAXF-.5){toast('배가 불러요. 더 못 먹겠어요');return true}
@@ -1189,7 +1251,13 @@ function useAction(){
   if(fish){reelIn();return}
   if(toggleDoor())return;
   const u=aimUse();if(u){openWin(u);return}
-  const bid=aimTake();if(bid&&W.items[bid]&&W.items[bid][0]==='bed'&&(sunS()<0||!toolK)){sleepNow();return}
+  const qh=aimQNpc();if(qh){openQn=qh;openWin('quest');return}
+  const bid=aimTake();
+  if(bid&&W.items[bid]&&W.items[bid][0]==='chest'){if(W.items[bid][4]!==me.name){toast('📦 다른 사람의 상자예요');return}openChestId=bid;openWin('chest');return}
+  if(bid&&W.items[bid]&&W.items[bid][0]==='farm'){const v=W.crops&&W.crops[bid],hd=itemDef(heldK());
+    if(v){if(cropStage(v)>=3){send('harvest',{id:bid});tock()}else toast(`${CROPS[v[0]].ic} ${CROPS[v[0]].n} 자라는 중… ${Math.floor(cropProg(v)*100)}%`);return}
+    if(hd&&hd.seed){const sk=heldK();takeHeld(1);send('plant',{id:bid,sk});beep(500,400,.08,'sine',.04);return}
+    toast('🌱 씨앗을 손에 들고 오른쪽 클릭하면 심어요');return}if(bid&&W.items[bid]&&W.items[bid][0]==='bed'&&(sunS()<0||!toolK)){sleepNow();return}
   if(itemDef(heldK())?.rod!=null){castRod();return}
   if(cook())return;
   if(eat())return;
@@ -1227,7 +1295,7 @@ function updateGhost(){
 }
 
 // ---------- 창: 가방 · 상점 · 팔기 · 건축 사무소 ----------
-const STORE_TABS=[['🔨 도구',['pk0','pk1','pk2','pk3','pk4','sw0','sw1','sw2','sw3','sw4','ax0','ax1','ax2','ax3','ax4','rod0','rod1','rod2']],['🌳 길·자연',CAT.filter(c=>c.c==='길·자연').map(c=>c.k)],['💡 꾸미기',CAT.filter(c=>c.c==='꾸미기').map(c=>c.k)],['🛋️ 가구',CAT.filter(c=>c.c==='가구').map(c=>c.k)],['🍳 주방',CAT.filter(c=>c.c==='주방').map(c=>c.k)],['🛁 욕실',CAT.filter(c=>c.c==='욕실').map(c=>c.k)],['🟫 타일',CAT.filter(c=>c.c==='타일').map(c=>c.k)],['💰 팔기',null]];
+const STORE_TABS=[['🔨 도구',['pk0','pk1','pk2','pk3','pk4','sw0','sw1','sw2','sw3','sw4','ax0','ax1','ax2','ax3','ax4','rod0','rod1','rod2']],['🌱 농사',['farm','s_wheat','s_carrot','s_potato']],['🌳 길·자연',CAT.filter(c=>c.c==='길·자연').map(c=>c.k)],['💡 꾸미기',CAT.filter(c=>c.c==='꾸미기').map(c=>c.k)],['🛋️ 가구',CAT.filter(c=>c.c==='가구').map(c=>c.k)],['🍳 주방',CAT.filter(c=>c.c==='주방').map(c=>c.k)],['🛁 욕실',CAT.filter(c=>c.c==='욕실').map(c=>c.k)],['🟫 타일',CAT.filter(c=>c.c==='타일').map(c=>c.k)],['💰 팔기',null]];
 const STORE_K=new Set(STORE_TABS.flatMap(t=>t[1]||[]));
 let shopTab=0;
 function openWin(kind){
@@ -1255,8 +1323,20 @@ function renderSmith(){
 function smithDone(v){const s=inv[v.slot];if(!s||s[0]!==v.k)return;
   if(v.op==='repair'){s.length=2;toast(`🔧 ${itemDef(v.k).n}을(를) 고쳤어요!`)}else{inv[v.slot]=[nextTool(v.k),1];toast(`⚒️ ${itemDef(inv[v.slot][0]).n}(으)로 강화했어요!`)}
   beep(1200,1200,.08,'square',.05);beep(1500,1500,.12,'square',.05,.1);saveInv();renderInv()}
+let openChestId=null,openQn=null;
+function renderChest(){const id=openChestId,st=(W.chests&&W.chests[id])||[];$('shoptitle').textContent='📦 보관 상자';$('shoptabs').innerHTML='';
+  const row=(d,n,u,btns)=>`<div class="row"><span class="ic">${d.ic}</span><span class="nm">${esc(d.n)} <b>${n}개</b><small>${d.dur?'내구도 '+(u??d.dur)+'/'+d.dur:''}</small></span>${btns}</div>`;
+  const a=st.map((s,i)=>{const d=itemDef(s[0]);return d?row(d,s[1],s[2],`<button data-ct="${i}" data-n="1">1개 꺼내기</button><button class="main" data-ct="${i}" data-n="${s[1]}">모두 꺼내기</button>`):''}).join('');
+  const b=inv.map((s,i)=>{if(!s)return'';const d=itemDef(s[0]);return d?row(d,s[1],s[2],`<button data-cp="${i}" data-n="1">1개 넣기</button><button class="main" data-cp="${i}" data-n="${s[1]}">모두 넣기</button>`):''}).join('');
+  $('shoplist').innerHTML=`<div class="small" style="margin:2px 0 6px">📦 상자 안 (${st.length}/27칸)</div>`+(a||'<div class="small" style="padding:8px">비어 있어요</div>')+`<div class="small" style="margin:10px 0 6px">🎒 내 가방</div>`+(b||'<div class="small" style="padding:8px">가방이 비었어요</div>')}
+function renderQuest(){const hid=openQn,q=W.qn&&W.qn[hid];if(!q){closeWin();return}const P=W.pl[me.name]||{},done=(P.qd&&P.qd[hid])|0,Q=questFor(me.name,hid,done),d=itemDef(Q.k),have=invCount(Q.k),rw=qReward(Q,done);
+  $('shoptitle').textContent=`💬 ${q.nm} (${FACES[q.f]} 사람)`;$('shoptabs').innerHTML='';
+  $('shoplist').innerHTML=`<div class="row" style="display:block;line-height:1.7">“${esc(Q.t)}”<br>${d.ic} <b>${esc(d.n)} ${Q.n}개</b>를 가져다줄래요? <span style="color:${have>=Q.n?'#2e8b57':'#c0392b'}">(가진 것 ${have}개)</span><br>보상: 🪙 <b>${won(rw)}</b>${done?` · 지금까지 ${done}번 도와줬어요`:''}</div>`+
+    `<div style="text-align:right;margin-top:8px"><button class="main" data-qdo="1" ${have>=Q.n?'':'disabled'}>${have>=Q.n?'건네주기':'아직 모자라요'}</button></div>`}
 function renderShop(){
   const kind=winKind;$('shopmoney').textContent='🪙 '+won(myMoney());
+  if(kind==='chest'){renderChest();return}
+  if(kind==='quest'){renderQuest();return}
   if(kind==='builder'){renderBuilder();return}
   if(kind==='smith'){renderSmith();return}
   $('shoptitle').textContent=kind==='sell'?'💰 매입소':'🏪 상점';
@@ -1267,7 +1347,7 @@ function renderShop(){
   $('shoplist').innerHTML=list.map(k=>{const d=itemDef(k);const poor=myMoney()<d.price;return`<div class="row"><span class="ic">${d.ic}</span><span class="nm">${esc(d.n)}<small>${itemInfo(k)}</small></span><span class="pr">${won(d.price)}</span><button class="main" data-buy="${k}" data-n="1" ${poor?'disabled':''}>사기</button>${d.stack>1?`<button data-buy="${k}" data-n="10" ${myMoney()<d.price*10?'disabled':''}>10개</button>`:''}</div>`}).join('');
 }
 function myHome(){return Object.entries(W.items).find(([id,it])=>isHome(it[0])&&it[4]===me.name)}
-function myBuildings(){return Object.entries(W.items).filter(([id,it])=>isBld(CK[it[0]])&&it[4]===me.name)}
+function myBuildings(){return Object.entries(W.items).filter(([id,it])=>isBld(CK[it[0]])&&it[0]!=='nhouse'&&it[4]===me.name)}
 function dirTo(x,z){const dx=x-me.x,dz=z-me.z,d=Math.hypot(dx,dz);const a=['북','북동','동','남동','남','남서','서','북서'][Math.round((Math.atan2(dx,-dz)/(Math.PI/4)+8))%8];return`${Math.round(d)}m ${a}쪽`}
 const MAT_IC={wood:'🪵 원목',o0:'🪨 돌'};
 const haveMats=m=>!m||Object.keys(m).every(k=>invCount(k)>=m[k]);
@@ -1286,6 +1366,9 @@ function renderBuilder(){
 }
 $('shoptabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;shopTab=+b.dataset.t;renderShop()});
 $('shoplist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.cp!=null){const i=+b.dataset.cp,s=inv[i];if(!s)return;const n=Math.min(+b.dataset.n,s[1]);const k=s[0],u=s[2];s[1]-=n;if(s[1]<=0)inv[i]=null;saveInv();renderInv();send('cput',{id:openChestId,k,q:n,u});return}
+  if(b.dataset.ct!=null){send('ctake',{id:openChestId,i:+b.dataset.ct,q:+b.dataset.n});return}
+  if(b.dataset.qdo){const hid=openQn,P=W.pl[me.name]||{},done=(P.qd&&P.qd[hid])|0,Q=questFor(me.name,hid,done);if(invCount(Q.k)<Q.n)return;invRemove(Q.k,Q.n);send('quest',{h:hid,c:done,k:Q.k,q:Q.n});ding(3);return}
   if(!isHost&&!netUp()){toast('인터넷 연결이 끊겼어요');return}
   if(b.dataset.buy){const k=b.dataset.buy,n=+b.dataset.n,d=itemDef(k);if(myMoney()<d.price*n){toast('돈이 모자라요');return}if(invRoom(k)<n){toast('가방에 자리가 없어요');return}send('buy',{k,q:n});coin()}
   else if(b.dataset.sell){const k=b.dataset.sell,n=Math.min(+b.dataset.n,invCount(k));if(n<1)return;invRemove(k,n);send('sell',{k,q:n});coin();toast(`${itemDef(k).ic} ${n}개를 팔아 ${won(sellOf(k)*n)}을 벌었어요`)}
@@ -1392,6 +1475,38 @@ function nearWalls(){const a=[];for(const id in objs)if(near(id,6)&&isBld(CK[W.i
 function attack(mid){const now=performance.now();if(now-lastAtk<420)return;lastAtk=now;handSw=.01;
   const d=isBroken(held())?null:itemDef(heldK());const dmg=d?.dmg||(d&&d.pick!=null?2:1);send('hit',{mid,dmg});if(d&&d.dur)wearHeld(d.sword!=null?1:2);const m=mons[mid];if(m)monHitFx(m);beep(160,70,.1,'square',.07)}
 
+// ---------- 부탁하는 마을 사람 (집 앞에 서 있어요) ----------
+const QN_NAMES=['순이','철수','영희','만복','덕배','봉순','길동','말순','복동','꽃님'];
+// 부탁: k 를 n 개 가져다주면 m 원
+const QUESTS=[
+  {k:'wood',n:10,m:200,t:'지붕을 고치려는데 원목이 모자라요.'},{k:'o0',n:15,m:180,t:'담장을 쌓을 돌이 필요해요.'},{k:'o2',n:4,m:550,t:'냄비를 만들 철이 있으면 좋겠어요.'},
+  {k:'f1',n:3,m:120,t:'붕어찜이 먹고 싶어요!'},{k:'cpork',n:2,m:200,t:'잔치에 쓸 구운 돼지고기를 구해 줘요.'},{k:'cbeef',n:2,m:260,t:'스테이크가 너무 먹고 싶어요…'},
+  {k:'wheat',n:6,m:180,t:'빵을 구울 밀이 필요해요.'},{k:'carrot',n:5,m:160,t:'우리 토끼가 당근을 좋아해요.'},{k:'bpotato',n:4,m:220,t:'따끈한 구운 감자가 먹고 싶네요.'},
+  {k:'apple',n:4,m:150,t:'사과 파이를 만들 거예요.'},{k:'string',n:4,m:200,t:'거미줄로 실을 자을 거예요. 무섭지만…'},{k:'bone',n:4,m:200,t:'우리 강아지 간식으로 뼈가 필요해요.'},
+  {k:'f3',n:1,m:260,t:'강의 메기를 꼭 보고 싶어요.'},{k:'o3',n:2,m:900,t:'결혼반지를 만들 금이 필요해요!'},{k:'cchicken',n:3,m:220,t:'닭고기 구이 3개만 부탁해요.'},
+  {k:'flesh',n:5,m:150,t:'썩은 살… 연구에 쓸 거예요. 묻지 말아 줘요.'},{k:'bread',n:3,m:200,t:'빵 3개만 나눠 줄 수 있나요?'},{k:'f2',n:2,m:160,t:'잉어를 연못에 풀어 주고 싶어요.'},
+];
+const qHash=s=>{let h=7;for(const ch of s)h=(h*31+ch.charCodeAt(0))>>>0;return h};
+const questFor=(name,hid,done)=>QUESTS[qHash(name+'|'+hid+'|'+done)%QUESTS.length];
+const qReward=(q,done)=>Math.round(q.m*(1+Math.min(done,10)*.05));
+const qnav={};   // 집 id -> 아바타
+function syncQNpcs(){if(!W)return;const want=new Set();
+  for(const hid in (W.qn||{})){const g=objs[hid],it=W.items[hid];if(!g||!it||!g.userData.inner||g.userData.scaf)continue;want.add(hid);const q=W.qn[hid];
+    if(!qnav[hid]){const av=avatar(q.c,'❗ '+q.nm,1,null,q.f,HAIRS[q.h%HAIRS.length],q.s);av.traverse(m=>{if(m.isMesh)m.userData.qn=hid});qnav[hid]=av}
+    const p=g.userData.inner.localToWorld(new THREE.Vector3(.9,0,2.75));qnav[hid].position.copy(p);qnav[hid].userData.home=p.clone();qnav[hid].userData.ry0=-(it[3]|0)*Math.PI/2}
+  for(const hid in qnav)if(!want.has(hid)){scene.remove(qnav[hid]);delete qnav[hid]}}
+function qnStep(dt){for(const hid in qnav){const av=qnav[hid];const d=Math.hypot(av.position.x-me.x,av.position.z-me.z);
+  const tr=d<6?Math.atan2(me.x-av.position.x,me.z-av.position.z):av.userData.ry0;let df=tr-av.rotation.y;df=Math.atan2(Math.sin(df),Math.cos(df));av.rotation.y+=df*Math.min(1,dt*5);
+  const u=av.userData;u.ph=(u.ph||0)+dt*2;u.AR.rotation.x=d<4?-.4+Math.sin(u.ph*3)*.4:Math.sin(u.ph)*.05}}
+function aimQNpc(){const gs=Object.values(qnav).filter(a=>Math.hypot(a.position.x-me.x,a.position.z-me.z)<6);if(!gs.length)return null;ray.setFromCamera(CENTER,camera);ray.far=4.5;const h=ray.intersectObjects(gs.concat(nearWalls()),true)[0];ray.far=Infinity;return h&&h.object.userData.qn||null}
+// 마을 곳곳에 작은 마을 사람 집 (방장이 한 번만 지어요)
+function ensureNpcs(){if(W.qnv)return;W.qnv=1;const ops=[],qn={},spots=[];let tries=0;
+  while(spots.length<7&&tries++<4000){const x=2+Math.floor(Math.random()*(N-8)),z=2+Math.floor(Math.random()*(N-6));
+    if(Math.abs(x-24)<8&&Math.abs(z-24)<8)continue;if(spots.some(p=>Math.abs(p[0]-x)<7&&Math.abs(p[1]-z)<7))continue;
+    if(!canPlace('nhouse',x,z,0))continue;let ok=true;for(let i=-1;i<3&&ok;i++)for(const zz of[z+2,z+3]){if(zz>=N||x+i<0||x+i>=N||occ[zz*N+x+i])ok=false}if(!ok)continue;
+    spots.push([x,z]);const id=String(W.nid++);ops.push({o:'add',id,it:['nhouse',x,z,0,W.host,0]});
+    qn[id]={nm:QN_NAMES[spots.length-1],c:'#'+NPC_COLORS[spots.length%8].toString(16).padStart(6,'0'),f:Math.floor(Math.random()*4),h:Math.floor(Math.random()*7),s:Math.floor(Math.random()*999)}}
+  ops.push({o:'qn',v:qn});commit(ops,'🏡 마을 곳곳에 마을 사람들이 이사 왔어요! ❗ 표시가 있는 사람에게 말을 걸어 봐요')}
 // ---------- 떨어진 물건 (밟으면 주워요) ----------
 const dropObjs={};const pickWait={};
 function addDrop(id,k,n,x,y,z){if(dropObjs[id])return;const d=itemDef(k);if(!d)return;const g=new THREE.Group();
@@ -1434,7 +1549,8 @@ function onAll(d){
   if(typeof d.id!=='string'||d.id===MYID)return;const id=d.id.slice(0,20);
   if(d.t==='pos'){
     let o=others[id];const name=String(d.n||'').slice(0,10)||'이름 없음',color=/^#[0-9a-f]{6}$/i.test(d.c)?d.c:'#888888';
-    if(!o){o=others[id]={name,color,x:+d.x||0,z:+d.z||0,y:0,ry:+d.ry||0,hp:MAXHP,av:avatar(color,name,1,null)};logMsg(`${esc(name)} 님이 마을에 왔어요`,true);hud()}
+    if(o&&(d.f|0)!==o.f){scene.remove(o.av);o.av=avatar(color,name,1,null,clamp(d.f|0,0,3),null,name.length*7);o.f=d.f|0;o.av.position.set(o.x,o.y||0,o.z)}
+    if(!o){o=others[id]={name,color,f:d.f|0,x:+d.x||0,z:+d.z||0,y:0,ry:+d.ry||0,hp:MAXHP,av:avatar(color,name,1,null,clamp(d.f|0,0,3),null,name.length*7)};logMsg(`${esc(name)} 님이 마을에 왔어요`,true);hud()}
     o.tx=clamp(+d.x||0,-HALF,HALF);o.tz=clamp(+d.z||0,-HALF,HALF);o.ty=clamp(+d.y||0,0,12);o.tr=+d.ry||0;o.mv=!!d.mv;o.mi=!!d.mi;o.last=Date.now();
     const hp=clamp(d.hp??MAXHP,0,MAXHP);if(hp!==o.hp){o.hp=hp;hud()}o.av.visible=hp>0;setAvatarHeld(o.av,itemDef(d.h)?d.h:null);
   }else if(d.t==='chat'){const o=others[id];showChat(id,o?o.name:String(d.n||'').slice(0,10),o?o.color:'#888',String(d.text||'').slice(0,60))}
@@ -1454,7 +1570,7 @@ function hostStart(c,world){
   if(!ok)bar('온라인 연결 도구를 불러오지 못했어요. 지금은 혼자만 할 수 있어요');
   timers.push(setInterval(()=>pub(TP+code+'/w',{t:'money',pl:W.pl}),TICK));   // 건물 수입은 없어요. 돈 현황만 가끔 다시 알려요
   timers.push(setInterval(respawnTick,1000));
-  timers.push(setInterval(monTick,100));
+  timers.push(setInterval(monTick,100));timers.push(setInterval(cropTick,2000));
   saveNow();
 }
 function respawnTick(){
@@ -1546,13 +1662,39 @@ function act(id,a,v){
     if(isHome(v.k)&&Object.values(W.items).some(o=>isHome(o[0])&&o[4]===name)){no('집은 한 사람에 한 채만 가질 수 있어요');giveTo(id,back,1);return}
     const nid=String(W.nid++);const it=[v.k,x,z,r,name];if(c.fine)it.push(lvl);else if(isBld(c))it.push(Date.now()+buildSecs(v.k)*1000);
     const ops=[{o:'add',id:nid,it}];if(v.k==='quarry')ops.push({o:'rocks',q:nid,v:QFULL});commit(ops,isBld(c)?`${who} 님이 ${c.n} 공사를 시작했어요`:null);
+  }else if(a==='plant'){
+    const iid=String(v.id),it=W.items[iid],sk=String(v.sk||''),sd=ITEMS[sk];if(!sd||!sd.seed)return;
+    if(!it||it[0]!=='farm'||(W.crops&&W.crops[iid])){no('여기엔 심을 수 없어요');giveTo(id,sk,1);return}
+    commit([{o:'crop',id:iid,v:[sd.seed,Date.now()]}]);
+  }else if(a==='harvest'){
+    const iid=String(v.id),cv=W.crops&&W.crops[iid];if(!cv)return;if(cropStage(cv)<3){no('아직 덜 자랐어요');return}const C=CROPS[cv[0]];
+    const r=a=>a[0]+Math.floor(Math.random()*(a[1]-a[0]+1));commit([{o:'crop',id:iid,v:null}]);giveTo(id,C.out,r(C.on));const sn=r(C.sn);if(sn)giveTo(id,C.seed,sn);
+  }else if(a==='cput'){
+    const iid=String(v.id),it=W.items[iid],k=String(v.k),n=v.q,d=itemDef(k);if(!d||!Number.isInteger(n)||n<1||n>64)return;const u=typeof v.u==='number'?v.u:undefined;
+    if(!it||it[0]!=='chest'||it[4]!==name){no('상자를 열 수 없어요');giveTo(id,k,n,u);return}
+    const st=(W.chests[iid]||[]).map(s=>s.slice());let left=n;
+    if(!d.dur)for(const s of st){if(s[0]===k&&s[1]<d.stack){const a=Math.min(left,d.stack-s[1]);s[1]+=a;left-=a}if(!left)break}
+    while(left>0&&st.length<27){const a=d.dur?1:Math.min(left,d.stack);st.push(d.dur?[k,1,u??d.dur]:[k,a]);left-=a}
+    if(left>0){no('상자가 꽉 찼어요');giveTo(id,k,left,u)}commit([{o:'chest',id:iid,v:st}]);
+  }else if(a==='ctake'){
+    const iid=String(v.id),it=W.items[iid],i=v.i,n=v.q;if(!it||it[0]!=='chest'||it[4]!==name)return;const st=(W.chests[iid]||[]).map(s=>s.slice());
+    if(!Number.isInteger(i)||!st[i]||!Number.isInteger(n)||n<1)return;const s=st[i],q=Math.min(n,s[1]);s[1]-=q;if(s[1]<=0)st.splice(i,1);
+    commit([{o:'chest',id:iid,v:st}]);giveTo(id,s[0],q,s[2]);
+  }else if(a==='quest'){
+    const hid=String(v.h),q=W.qn&&W.qn[hid],k=String(v.k),n=v.q;if(!itemDef(k)||!Number.isInteger(n)||n<1||n>64)return;
+    P.qd=P.qd||{};const done=P.qd[hid]|0,Q=q&&questFor(name,hid,done);
+    if(!q||v.c!==done||Q.k!==k||Q.n!==n){no('부탁이 바뀌었어요. 다시 말을 걸어 봐요');giveTo(id,k,n);return}
+    const rw=qReward(Q,done);P.m+=rw;P.qd[hid]=done+1;commit([],`💬 ${who} 님이 ${q.nm}의 부탁을 들어줬어요! (🪙 ${won(rw)})`);
+    const msg=`💬 ${q.nm}: 고마워요! 🪙 ${won(rw)}을 받았어요`;if(id===MYID)toast(msg);else pub(TP+code+'/c/'+id,{t:'no',msg});
   }else if(a==='take'){
     const iid=String(v.id),it=W.items[iid];if(!it||!CK[it[0]]||isBld(CK[it[0]]))return;
+    if(it[0]==='chest'&&W.chests[iid]&&W.chests[iid].length){no('📦 상자를 비워야 옮길 수 있어요');return}
+    if(it[0]==='farm'&&W.crops[iid]){no('🌱 작물을 거둔 다음 밭을 옮길 수 있어요');return}
     commit([{o:'del',id:iid}]);giveTo(id,it[0],1);
   }else if(a==='demolish'){
     const iid=String(v.id),it=W.items[iid];if(!it||!isBld(CK[it[0]]))return;if(it[4]!==name){no('내 건물만 철거할 수 있어요');return}
     const ops=[{o:'del',id:iid}];const [fw,fd]=foot(CK[it[0]],it[3]);const x0=it[1]*T,z0=it[2]*T,x1=(it[1]+fw)*T,z1=(it[2]+fd)*T;
-    for(const fid in W.items){const o=W.items[fid];if(!CK[o[0]]?.fine)continue;if(o[1]>=x0&&o[1]<x1&&o[2]>=z0&&o[2]<z1){ops.push({o:'del',id:fid});giveTo(id,o[0],1)}}
+    for(const fid in W.items){const o=W.items[fid];if(!CK[o[0]]?.fine)continue;if(o[1]>=x0&&o[1]<x1&&o[2]>=z0&&o[2]<z1){ops.push({o:'del',id:fid});giveTo(id,o[0],1);chestBack(id,fid)}}
     if(isHome(it[0])){commit(ops,`${who} 님이 집을 옮기려고 비웠어요`);giveTo(id,'b:'+it[0],1);return}
     P.m+=Math.floor(CK[it[0]].p/2);commit(ops,`${who} 님이 ${CK[it[0]].n}을(를) 철거했어요`);
   }else if(a==='buy'){
@@ -1616,6 +1758,7 @@ function ensureRiver(){if(W.river)return;W.river=1;const NAT=new Set(['pine','tr
   if(del.size)commit([...del].map(id=>({o:'del',id})));const ops=[];
   for(let z=0;z<N;z++)for(let x=N-3;x<N;x++){const k=x===N-3?'plaza':'water';if(canPlace(k,x,z,0))ops.push({o:'add',id:String(W.nid++),it:[k,x,z,0,W.host]})}
   if(ops.length)commit(ops,'🌊 마을 동쪽에 강이 생겼어요. 낚싯대를 들고 가 보세요');saveSoon()}
+function chestBack(id,fid){const st=W.chests&&W.chests[fid];if(!st)return;for(const s of st)giveTo(id,s[0],s[1],s[2])}
 function ensureTown(){ensureRiver();const ops=[];
   for(const [k,cx,cz] of [['shop',20,20],['builder',16,20],['smith',12,20]]){if(Object.values(W.items).some(i=>i[0]===k))continue;let ok=null;
     for(let d=0;d<=14&&!ok;d++)for(let dx=-d;dx<=d&&!ok;dx++)for(let dz=-d;dz<=d&&!ok;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==d)continue;if(canPlace(k,cx+dx,cz+dz,0)&&!(Math.abs(cx+dx+1-tileOf(me.x))<3&&Math.abs(cz+dz+1-tileOf(me.z))<3))ok=[cx+dx,cz+dz]}
@@ -1672,7 +1815,7 @@ function enterGame(){
   history.replaceState(null,'','?room='+code);
   me.x=1;me.z=3;me.y=0;me.hp=MAXHP;dead=false;yaw=Math.PI*.75;pitch=-.1;
   let back=[];if(isHost){back=migrate6();pl(me.name)}
-  rebuildAll();if(isHost){migrate();saveSoon()}loadInv(back);renderHearts();renderHunger();handK='~';renderInv();if(isHost){ensureTown();grantHome(me.name,MYID)}
+  rebuildAll();if(isHost){migrate();saveSoon()}loadInv(back);renderHearts();renderHunger();handK='~';renderInv();if(isHost){ensureTown();ensureNpcs();grantHome(me.name,MYID)}
   logMsg(isHost?`마을 코드 <b>${code}</b> 를 친구에게 알려 주세요`:'마을에 들어왔어요',true);
   timers.push(setInterval(()=>{const now=Date.now();for(const id in others)if(now-others[id].last>12000)dropOther(id)},3000));
   timers.push(setInterval(buildTick,1000));
@@ -1686,7 +1829,7 @@ function leaveRoom(){
   for(const id in objs){scene.remove(objs[id]);delete objs[id]}
   for(const q in rockObjs)delete rockObjs[q];
   for(const id in mons)dropMon(id);for(const id in msim)delete msim[id];for(const id in dropObjs)delDrop(id);for(const id in drops)delete drops[id];
-  while(npcs.length)scene.remove(npcs.pop().av);
+  while(npcs.length)scene.remove(npcs.pop().av);for(const h in qnav){scene.remove(qnav[h]);delete qnav[h]}
   W=null;isHost=false;inGame=false;mining=null;$('mineui').classList.add('hide');$('log').innerHTML='';bar('');$('dead').classList.add('hide');
   $('game').classList.add('hide');$('home').classList.remove('hide');history.replaceState(null,'',location.pathname);renderSaved();
 }
@@ -1704,6 +1847,9 @@ me.color=store.get('umColor')||COLORS[Math.floor(Math.random()*COLORS.length)];
 function renderColors(){$('colors').innerHTML=COLORS.map(c=>`<span data-c="${c}" style="background:${c}" class="${c===me.color?'on':''}"></span>`).join('')}
 $('colors').addEventListener('click',e=>{const c=e.target.dataset.c;if(c){me.color=c;store.set('umColor',c);renderColors()}});
 renderColors();
+me.face=clamp(parseInt(store.get('umFace'))||0,0,3);
+function renderFaces(){$('faces').innerHTML=FACES.map((f,i)=>`<button data-f="${i}" class="${i===me.face?'on':''}">${['🙂','😍','😎','🤪'][i]} ${f} 사람</button>`).join('')}
+$('faces').addEventListener('click',e=>{const b=e.target.closest('button');if(b){me.face=+b.dataset.f;store.set('umFace',me.face);renderFaces()}});renderFaces();
 const qp=new URLSearchParams(location.search).get('room');if(qp)$('joincode').value=qp.toUpperCase().slice(0,4);
 function myName(){const n=$('myname').value.trim().slice(0,10);if(!n){homeErr('이름을 먼저 적어 주세요');$('myname').focus();return null}store.set('umName',n);me.name=n;return n}
 function newCode(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';return Array.from({length:4},()=>A[Math.floor(Math.random()*A.length)]).join('')}
@@ -1830,7 +1976,11 @@ function frame(){
       else if(taking){const it=W.items[taking.id];aimText=it?`${CK[it[0]].ic} ${CK[it[0]].n} 가방에 넣는 중…`:null;aimProg=taking.prog}
       else if(frameN%6===0){const u=!winKind&&aimUse();const dr=!u&&!winKind&&castFirst(doorList());
         showAim.last=u?(u==='shop'?'🛒 오른쪽 클릭(F): 상점':u==='builder'?'📜 오른쪽 클릭(F): 건물 의뢰':u==='smith'?'⚒️ 오른쪽 클릭(F): 도구 수리·강화':'💰 오른쪽 클릭(F): 팔기'):dr&&dr.object.userData.door?'🚪 오른쪽 클릭(F): 문 열기·닫기':null;
-        if(!showAim.last&&!toolK&&!winKind){const tid=aimTake();const hk=itemDef(heldK());if(tid&&COOKERS.has(W.items[tid][0])&&hk&&hk.raw){showAim.last=`🔥 ${CK[W.items[tid][0]].n} · 오른쪽 클릭(F): ${hk.n.replace('날 ','')} 굽기`}else if(tid){const c=CK[W.items[tid][0]];showAim.last=`${c.ic} ${c.n} · 왼쪽 꾹: 가방에 넣기${W.items[tid][0]==='bed'?' · 오른쪽 클릭: 자기':''}`}}}
+        if(!showAim.last&&!winKind){const qh=aimQNpc();if(qh&&W.qn[qh])showAim.last=`💬 ${W.qn[qh].nm} · 오른쪽 클릭(F): 말 걸기 (부탁 들어주기)`}
+        if(!showAim.last&&!toolK&&!winKind){const fid=aimTake();if(fid&&W.items[fid]){const fk=W.items[fid][0];
+          if(fk==='chest')showAim.last=W.items[fid][4]===me.name?'📦 보관 상자 · 오른쪽 클릭(F): 열기':'📦 '+W.items[fid][4]+' 님의 상자';
+          else if(fk==='farm'){const v=W.crops&&W.crops[fid];showAim.last=!v?'🟫 밭 · 씨앗을 들고 오른쪽 클릭(F): 심기':cropStage(v)>=3?`${CROPS[v[0]].ic} ${CROPS[v[0]].n} 다 자랐어요! 오른쪽 클릭(F): 거두기`:`🌱 ${CROPS[v[0]].n} 자라는 중… ${Math.floor(cropProg(v)*100)}%`}}}
+        if(!showAim.last&&!toolK&&!winKind){const tid=aimTake();const hk=itemDef(heldK());if(tid&&COOKERS.has(W.items[tid][0])&&hk&&hk.raw){showAim.last=`🔥 ${CK[W.items[tid][0]].n} · 오른쪽 클릭(F): ${hk.rawN?hk.n+' '+hk.rawN+'개로 '+ITEMS[hk.raw].n:hk.n.replace('날 ','')} 굽기`}else if(tid){const c=CK[W.items[tid][0]];showAim.last=`${c.ic} ${c.n} · 왼쪽 꾹: 가방에 넣기${W.items[tid][0]==='bed'?' · 오른쪽 클릭: 자기':''}`}}}
       if(!aimText&&!mining&&!taking)aimText=showAim.last||null}
     if(fish)aimText=fish.phase==='bite'?'❗ 입질! 지금 오른쪽 클릭(F)!':'🎣 기다리는 중… 찌가 쑥 들어가면 오른쪽 클릭';
     else if(hd&&hd.rod!=null&&!winKind&&frameN%4===0)showAim.rod=aimWater()?'🎣 오른쪽 클릭(F): 낚싯대 던지기':'🎣 강가로 가서 물을 보고 던져요';
@@ -1850,7 +2000,7 @@ function frame(){
     if(rmb&&toolK&&!winKind&&CK[toolK].w===1&&CK[toolK].d===1)doPlace(true);
     // 내 위치 알리기
     const pnow=performance.now(),st=[me.x.toFixed(2),me.z.toFixed(2),me.y.toFixed(1),me.ry.toFixed(2),moving?1:0,swingNow?1:0,heldK(),me.hp].join();
-    if((st!==lastSent&&pnow-lastPub>100)||pnow-lastPub>2000){lastPub=pnow;lastSent=st;pub(TP+code+'/all',{t:'pos',id:MYID,n:me.name,c:me.color,x:+me.x.toFixed(2),z:+me.z.toFixed(2),y:+me.y.toFixed(2),ry:+me.ry.toFixed(2),mv:moving?1:0,mi:swingNow?1:0,h:heldK()||'',hp:me.hp})}
+    if((st!==lastSent&&pnow-lastPub>100)||pnow-lastPub>2000){lastPub=pnow;lastSent=st;pub(TP+code+'/all',{t:'pos',id:MYID,n:me.name,c:me.color,f:me.face,x:+me.x.toFixed(2),z:+me.z.toFixed(2),y:+me.y.toFixed(2),ry:+me.ry.toFixed(2),mv:moving?1:0,mi:swingNow?1:0,h:heldK()||'',hp:me.hp})}
     // 친구들
     const k=1-Math.exp(-dt*12);
     for(const id in others){const o=others[id];o.x+=(o.tx-o.x)*k;o.z+=(o.tz-o.z)*k;o.y+=((o.ty||0)-o.y)*k;let d=o.tr-o.ry;d=Math.atan2(Math.sin(d),Math.cos(d));o.ry+=d*k;o.av.position.set(o.x,o.y,o.z);o.av.rotation.y=o.ry;animWalk(o.av,o.mv,dt);if(o.mi)swingArm(o.av,dt)}
@@ -1860,7 +2010,7 @@ function frame(){
       let d=m.tr-av.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));av.rotation.y+=d*km;animMon(av,Math.hypot(av.position.x-px,av.position.z-pz)>.004,dt);
       if(av.scale.x>1)av.scale.setScalar(Math.max(1,av.scale.x-dt*.8));
       const u=av.userData,max=MONS[m.t].hp;u.hb.visible=m.hp<max;if(u.hb.visible){const r=clamp(m.hp/max,0,1);u.hf.scale.x=r;u.hf.position.x=-(1-r)*.39;tmpQ.copy(av.quaternion).invert().multiply(camera.quaternion);u.hb.quaternion.copy(tmpQ)}}
-    for(const n of npcs)npcStep(n,dt);
+    for(const n of npcs)npcStep(n,dt);qnStep(dt);
     const sa=ph*Math.PI*2;sun.position.set(me.x+Math.cos(sa)*50,Math.max(15,Math.sin(sa)*70+20),me.z+30);sun.target.position.set(me.x,0,me.z);
     updateHover();updateGhost();
   }else{
@@ -1869,7 +2019,7 @@ function frame(){
   renderer.render(scene,camera);
 }
 frame();
-window.__um={cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
+window.__um={get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
 </script>
 </body>
 </html>
