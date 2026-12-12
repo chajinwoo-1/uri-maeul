@@ -183,7 +183,7 @@ input:focus{border-color:#3d8b4f}
 <script type="module">
 import * as THREE from 'three';
 
-const VER='3';
+const VER='4';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -236,17 +236,21 @@ const PICKS=[
   {n:'에메랄드 곡괭이',c:0x17d36b,cost:25000},
 ];
 
-// 채석장 벽 블록 자리: 앞벽(문 쪽)=돌, 왼벽=구리, 뒷벽=철, 오른벽=금, 가운데 기둥=에메랄드. 4줄 높이
-const QROWS=4,QH=QROWS;
+// 채석장은 2층 건물. 문 쪽 앞벽은 평범한 벽이고, 나머지 벽에 광석 블록이 3줄씩 박혀 있어요
+// 1층: 왼벽=돌, 뒷벽=구리, 오른벽=철 / 2층: 왼벽=금, 뒷벽=에메랄드, 오른벽=금 (가운데 계단으로 올라가요)
+const UP_Y=3.8, QTOP=7.2;
+const QF=[{y0:0,o:[0,1,2]},{y0:UP_Y,o:[3,4,3]}];
 const QB=[];
-for(let r=0;r<QROWS;r++){
-  const y=r+.5;
-  for(let i=0;i<8;i++){const x=-3.5+i;if(!(r<2&&Math.abs(x)<1))QB.push({o:0,x,y,z:4.5});QB.push({o:2,x,y,z:-4.5})}
-  for(let i=0;i<10;i++){const z=-4.5+i;QB.push({o:1,x:-4.5,y,z});QB.push({o:3,x:4.5,y,z})}
-  for(const x of[-.5,.5])for(const z of[-.5,.5])QB.push({o:4,x,y,z});
+for(const F of QF)for(let r=0;r<3;r++){
+  const y=F.y0+r+.5;
+  for(let i=0;i<9;i++){const z=-4.5+i;QB.push({o:F.o[0],x:-4.5,y,z});QB.push({o:F.o[2],x:4.5,y,z})}
+  for(let i=0;i<8;i++)QB.push({o:F.o[1],x:-3.5+i,y,z:-4.5});
 }
 const QFULL='1'.repeat(QB.length);
-const QCOL={};QB.forEach((b,i)=>{if(b.y<2){const k=b.x+','+b.z;(QCOL[k]=QCOL[k]||[]).push(i)}});
+const QCOL={};QB.forEach((b,i)=>{const k=b.x+','+b.z;(QCOL[k]=QCOL[k]||[]).push(i)});
+const STAIR={x:.8,z0:3,z1:-3};   // 계단: 문 앞(z=3)에서 안쪽(z=-3)으로 12칸
+const stairStep=lz=>clamp(Math.ceil((STAIR.z0-lz)/.5-1e-6),0,12)/12*UP_Y;
+const onStair=(lx,lz)=>Math.abs(lx)<STAIR.x&&lz<STAIR.z0&&lz>STAIR.z1;
 const COUNTER=[-2.6,3.1];   // 채석장 안 광석 매입 판매대 자리
 
 // ---------- 작은 도구들 ----------
@@ -385,18 +389,38 @@ const B={
     bx(g,1,1.5,.1,MT('log'),0,0,.52);bx(g,.8,.8,.06,0xffffff,0,2.8,.52);bx(g,.1,4,.1,0xcccccc,3.3,0,1.8);bx(g,.9,.6,.05,0xe74c3c,3.75,3.3,1.8);bx(g,7.8,.06,1.8,MT('sand'),0,0,1.6,false)},
   // 채석장 (5×5칸 = 10m). 바깥 껍데기와 지붕, 안쪽 판매대·등불. 벽 광석 블록은 syncRocks 가 그림
   quarry(g){
-    const sh=MT('stonebrick'),H=QH;
-    bx(g,10.2,H+.2,.12,sh,0,0,-5.06);bx(g,.12,H+.2,10.2,sh,-5.06,0,0);bx(g,.12,H+.2,10.2,sh,5.06,0,0);
-    bx(g,4.1,H+.2,.12,sh,-3.05,0,5.06);bx(g,4.1,H+.2,.12,sh,3.05,0,5.06);bx(g,2,H+.2-2,.12,sh,0,2,5.06);
-    bx(g,10.5,.4,10.5,MT('planks',0x8a6a4a),0,H,0);stepRoof(g,9,9,H+.4,MT('planks',0x6a4a3a),4,.6);
+    const occ=[],O=m=>{m.userData.occ=1;occ.push(m);return m};g.userData.occ=occ;   // 캐기 시선을 가리는 벽들
+    const sh=MT('stonebrick'),H=QTOP,fw=MT('stonebrick',0xe6e6e6),fl=MT('planks');
+    // 바깥 벽 (뒤·양옆)
+    O(bx(g,10.24,H,.12,sh,0,0,-5.06));O(bx(g,.12,H,10.24,sh,-5.06,0,0));O(bx(g,.12,H,10.24,sh,5.06,0,0));
+    // 앞벽: 두꺼운 평범한 벽, 가운데 문
+    O(bx(g,4.12,H,1.12,fw,-3.06,0,4.56));O(bx(g,4.12,H,1.12,fw,3.06,0,4.56));O(bx(g,2,H-2.2,1.12,fw,0,2.2,4.56));
+    bx(g,2.3,.25,.25,MT('log'),0,2.2,5.15);
+    // 층 사이 띠와 2층 창문 (바깥)
+    bx(g,10.5,.3,.3,MT('log'),0,3.4,5.25);bx(g,10.5,.3,.3,MT('log'),0,3.4,-5.25);bx(g,.3,.3,10.5,MT('log'),-5.25,3.4,0);bx(g,.3,.3,10.5,MT('log'),5.25,3.4,0);
+    for(const x of[-3,3])bx(g,1.2,1.1,.06,winMat,x,4.9,5.14);
+    // 광석 층 위아래 빈틈 메우기
+    for(const y of[3,UP_Y+3]){const h=y===3?UP_Y-3:H-y;O(bx(g,1,h,9,sh,-4.5,y,-.5));O(bx(g,1,h,9,sh,4.5,y,-.5));O(bx(g,8,h,1,sh,0,y,-4.5))}
+    // 지붕
+    bx(g,10.6,.4,10.6,MT('planks',0x8a6a4a),0,H,0);stepRoof(g,9,9,H+.4,MT('planks',0x6a4a3a),4,.6);
     for(const x of[-5.1,5.1])for(const z of[-5.1,5.1])bx(g,.5,H+.6,.5,MT('log'),x,0,z);
+    // 1층 바닥
     bx(g,8,.05,8,MT('stone',0x9a9a9a),0,0,0,false);
-    bx(g,1.6,1,.7,MT('planks'),COUNTER[0],0,COUNTER[1]);bx(g,1.8,.12,.9,MT('log'),COUNTER[0],1,COUNTER[1]);
-    for(const [x,z] of[[-3.6,-3.6],[3.6,-3.6],[-3.6,3.6],[3.6,3.6]])bx(g,.3,.3,.3,lampMat,x,2.6,z,false);
+    // 2층 바닥 (가운데 계단 구멍)
+    const t2=UP_Y-.3;
+    O(bx(g,3,.3,8,fl,-2.5,t2,0));O(bx(g,3,.3,8,fl,2.5,t2,0));O(bx(g,2,.3,1,fl,0,t2,-3.5));O(bx(g,2,.3,1,fl,0,t2,3.5));
+    // 계단 12칸
+    for(let i=0;i<12;i++)O(bx(g,1.6,(i+1)/12*UP_Y,.5,MT('planks',0xd0a878),0,0,STAIR.z0-(i+.5)*.5));
+    // 2층 난간
+    const rl=MT('log');for(const x of[-1.05,1.05]){O(bx(g,.12,.12,6.1,rl,x,UP_Y+.9,0));for(let z=-3;z<=3;z+=1.5)O(bx(g,.12,.9,.12,rl,x,UP_Y,z))}
+    O(bx(g,2.2,.12,.12,rl,0,UP_Y+.9,3.05));O(bx(g,.12,.9,.12,rl,0,UP_Y,3.05));
+    // 판매대 (1층)
+    O(bx(g,1.6,1,.7,fl,COUNTER[0],0,COUNTER[1]));bx(g,1.8,.12,.9,MT('log'),COUNTER[0],1,COUNTER[1]);
+    for(const y of[2.5,UP_Y+2.4])for(const [x,z] of[[-3.6,-3.6],[3.6,-3.6],[-3.6,3.6],[3.6,3.6]])bx(g,.3,.3,.3,lampMat,x,y,z,false);
     const sg=label('💰 광석 매입','rgba(255,241,214,.95)','#6b4a2b');sg.material.depthTest=true;sg.scale.multiplyScalar(.7);sg.position.set(COUNTER[0],1.9,COUNTER[1]);g.add(sg);
-    const sg2=label('⛏️ 채석장','rgba(40,40,40,.85)','#ffd84a');sg2.material.depthTest=true;sg2.position.set(0,H+.9,5.3);g.add(sg2);
-    const L=new THREE.PointLight(0xffd9a0,18,13,1.6);L.position.set(0,H-.6,2);g.add(L);
-    const L2=new THREE.PointLight(0xffd9a0,14,11,1.6);L2.position.set(0,H-.6,-2.2);g.add(L2);
+    const sg2=label('⛏️ 채석장','rgba(40,40,40,.85)','#ffd84a');sg2.material.depthTest=true;sg2.position.set(0,2.95,5.4);g.add(sg2);
+    const L=new THREE.PointLight(0xffd9a0,16,12,1.6);L.position.set(-2.5,2.9,0);g.add(L);
+    const L2=new THREE.PointLight(0xffd9a0,16,12,1.6);L2.position.set(2.5,UP_Y+2.8,0);g.add(L2);
   },
 };
 
@@ -476,11 +500,13 @@ function newVillage(c){
   const r=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647})();
   const used=new Set(Object.values(items).map(a=>a[1]+','+a[2]));for(let i=26;i<31;i++)for(let j=18;j<23;j++)used.add(i+','+j);
   for(let n=0;n<70;n++){const x=Math.floor(r()*N),z=Math.floor(r()*N);if(Math.abs(x-24)<5&&Math.abs(z-24)<5||used.has(x+','+z))continue;if(x>12&&x<36&&z>12&&z<36&&r()<.7)continue;used.add(x+','+z);add(r()<.6?'pine':'tree',x,z)}
-  return{ver:VER,code:c,money:START_MONEY,nid,seq:0,items,rocks:{[qid]:QFULL},qv:3,made:Date.now()};
+  return{ver:VER,code:c,money:START_MONEY,nid,seq:0,items,rocks:{[qid]:QFULL},qv:4,made:Date.now()};
 }
 // 예전 마을(3×3 채석장)을 새 채석장으로 옮기기
 function migrate(){
-  if(W.qv===3)return;W.rocks={};
+  if(W.qv===4)return;
+  if(W.qv===3){for(const id in W.items)if(W.items[id][0]==='quarry'){W.rocks[id]=QFULL;syncRocks(id)}W.qv=4;return}
+  W.rocks={};
   const old=Object.keys(W.items).filter(id=>W.items[id][0]==='quarry');
   old.forEach(id=>removeObj(id));
   for(const id of old){
@@ -488,7 +514,7 @@ function migrate(){
     for(let d=0;d<=4&&!ok;d++)for(let dx=-d;dx<=d&&!ok;dx++)for(let dz=-d;dz<=d&&!ok;dz++){const ax=x-1+dx,az=z-1+dz;if(canPlace('quarry',ax,az,0))ok=[ax,az]}
     if(ok){W.items[id]=['quarry',ok[0],ok[1],0];W.rocks[id]=QFULL;addObj(id)}else W.money+=CK.quarry.p;
   }
-  W.qv=3;
+  W.qv=4;
 }
 
 // ---------- 저장 (방장 컴퓨터) ----------
@@ -540,7 +566,7 @@ function bubble(av,text){
 }
 
 // 나 (1인칭이라 내 몸은 안 보여요)
-const me={x:1,z:3,y:0,vy:0,ry:0,name:'',color:COLORS[0],lv:0};
+const me={onGround:true,x:1,z:3,y:0,vy:0,ry:0,name:'',color:COLORS[0],lv:0};
 const others={};   // id -> {name,color,x,z,y,ry,tx,tz,ty,tr,mv,mi,lv,last,av}
 
 // 손에 든 곡괭이 (화면 오른쪽 아래)
@@ -550,20 +576,36 @@ function setHandPick(lv){if(handPick)hand.remove(handPick);const p=pickaxeModel(
 setHandPick(0);
 
 // 충돌: 단단한 건물 칸, 채석장은 벽과 블록 하나하나
-function quarryBlocked(id,wx,wz){
-  const it=W.items[id],g=objs[id];if(!g)return false;
-  const a=it[3]*Math.PI/2,ca=Math.round(Math.cos(a)),sa=Math.round(Math.sin(a)),dx=wx-g.position.x,dz=wz-g.position.z;
-  const lx=dx*ca+dz*sa,lz=-dx*sa+dz*ca,ax=Math.abs(lx),az=Math.abs(lz);
-  if(ax>5.15||az>5.15)return false;
-  if(lz>3.9&&ax<1)return false;                 // 문
-  if(ax>4.95||az>4.95)return true;              // 바깥 벽
-  if(ax<4&&az<4){if(ax<1&&az<1)return colOn(id,lx,lz);return false}
-  return colOn(id,lx,lz);
+function qLocal(id,wx,wz){const it=W.items[id],g=objs[id];const a=it[3]*Math.PI/2,ca=Math.round(Math.cos(a)),sa=Math.round(Math.sin(a)),dx=wx-g.position.x,dz=wz-g.position.z;return[dx*ca+dz*sa,-dx*sa+dz*ca]}
+// 발밑 높이: 1층 바닥 0, 계단 칸 높이, 2층 바닥 (한 번에 0.6m 까지는 그냥 올라서요)
+function quarrySurf(lx,lz,y){
+  if(Math.abs(lx)>=4||lz<=-4||lz>=4)return 0;
+  let s=0;
+  if(onStair(lx,lz)){const h=stairStep(lz);if(h<=y+.6)s=h}
+  const hole=Math.abs(lx)<1&&lz>-3&&lz<3;
+  if(!hole&&UP_Y<=y+.6)s=Math.max(s,UP_Y);
+  return s;
 }
-function colOn(id,lx,lz){const k=(Math.floor(lx)+.5)+','+(Math.floor(lz)+.5);const col=QCOL[k];if(!col)return false;const st=W.rocks[id]||'';return col.some(i=>st[i]==='1')}
-function solidAt(wx,wz){const tx=tileOf(wx),tz=tileOf(wz);if(tx<0||tz<0||tx>=N||tz>=N)return false;const id=occ[tz*N+tx];if(!id||!W.items[id])return false;const k=W.items[id][0];if(k==='quarry')return quarryBlocked(id,wx,wz);return !!CK[k].solid}
+function quarryBlocked(id,wx,wz,y){
+  if(!objs[id])return false;
+  const [lx,lz]=qLocal(id,wx,wz),ax=Math.abs(lx),az=Math.abs(lz);
+  if(ax>5.15||az>5.15)return false;
+  if(lz>3.9&&ax<1&&y<.5)return false;           // 문 (1층)
+  if(ax>4.95||az>4.95||lz>4)return true;        // 바깥 벽과 두꺼운 앞벽
+  if(ax<4&&lz>-4){
+    if(onStair(lx,lz)&&stairStep(lz)>y+.6)return true;                    // 계단 옆면
+    if(y>UP_Y-.4&&ax<1.15&&lz>-3&&lz<3.15&&!(onStair(lx,lz)&&Math.abs(stairStep(lz)-y)<.7))return true;   // 2층 난간
+    return false;
+  }
+  if(y>.5)return true;                          // 2층에서는 벽 속으로 못 들어가요
+  return colOn(id,lx,lz,y);
+}
+function colOn(id,lx,lz,y){const col=QCOL[(Math.floor(lx)+.5)+','+(Math.floor(lz)+.5)];if(!col)return true;const st=W.rocks[id]||'';return col.some(i=>st[i]==='1'&&QB[i].y-.5<y+1.7&&QB[i].y+.5>y+.15)}
+function itemAt(wx,wz){const tx=tileOf(wx),tz=tileOf(wz);if(tx<0||tz<0||tx>=N||tz>=N)return 0;const id=occ[tz*N+tx];return id&&W.items[id]?id:0}
+function solidAt(wx,wz,y){const id=itemAt(wx,wz);if(!id)return false;const k=W.items[id][0];if(k==='quarry')return quarryBlocked(id,wx,wz,y);return !!CK[k].solid}
+function groundAt(wx,wz,y){const id=itemAt(wx,wz);if(!id||W.items[id][0]!=='quarry'||!objs[id])return 0;const [lx,lz]=qLocal(id,wx,wz);return quarrySurf(lx,lz,y)}
 const RAD=.28;
-const blocked=(x,z)=>solidAt(x-RAD,z-RAD)||solidAt(x+RAD,z-RAD)||solidAt(x-RAD,z+RAD)||solidAt(x+RAD,z+RAD);
+const blocked=(x,z)=>{const y=me.y;return solidAt(x-RAD,z-RAD,y)||solidAt(x+RAD,z-RAD,y)||solidAt(x-RAD,z+RAD,y)||solidAt(x+RAD,z+RAD,y)};
 
 // ---------- 주민 ----------
 const npcs=[];
@@ -615,7 +657,7 @@ addEventListener('keydown',e=>{
   if(e.code==='Tab'){e.preventDefault();tab=TABS[(TABS.indexOf(tab)+1)%TABS.length];renderItems();return}
   if(e.code==='KeyR'){rot=(rot+1)%4;ghostKey='';return}
   if(/^Digit[0-9]$/.test(e.code)){const n=+e.code.slice(5);if(n===0){setTool(tool==='del'?null:'del');return}const list=CAT.filter(c=>c.c===tab);if(list[n-1])setTool(tool===list[n-1].k?null:list[n-1].k);return}
-  if(e.code==='Space'){e.preventDefault();if(me.y<=0.001)me.vy=7.2}
+  if(e.code==='Space'){e.preventDefault();if(me.onGround)me.vy=7.2}
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -720,7 +762,7 @@ function gotRock(t){bag[t]++;saveBag();renderBag();const R=ORES[t];toast(`${R.ic
 const tmpV=new THREE.Vector3();
 function nearStall(){
   if(!W)return false;
-  for(const id in W.items){if(W.items[id][0]!=='quarry'||!objs[id])continue;objs[id].userData.inner.localToWorld(tmpV.set(COUNTER[0],0,COUNTER[1]));if(Math.hypot(tmpV.x-me.x,tmpV.z-me.z)<2.6)return true}
+  for(const id in W.items){if(W.items[id][0]!=='quarry'||!objs[id])continue;objs[id].userData.inner.localToWorld(tmpV.set(COUNTER[0],0,COUNTER[1]));if(me.y<1&&Math.hypot(tmpV.x-me.x,tmpV.z-me.z)<2.6)return true}
   return false;
 }
 function updateSell(){const near=nearStall(),has=bag.some(n=>n>0),st=near+','+has;if(st===nearState)return;nearState=st;
@@ -735,7 +777,9 @@ function gotPick(lv){if(lv<=me.lv)return;me.lv=lv;store.set(pickKey,String(lv));
 let mining=null;
 const wp=new THREE.Vector3(),ONE=new THREE.Vector3(1,1,1);
 function rockList(){const a=[];for(const q in rockObjs)for(const m of rockObjs[q])if(m)a.push(m);return a}
-function aimBlock(){ray.setFromCamera(CENTER,camera);ray.far=REACH;const h=ray.intersectObjects(rockList(),false)[0];ray.far=Infinity;if(!h)return null;return{m:h.object,p:h.point.clone()}}
+// 채석장 벽·바닥·계단이 시선을 가리면 그 뒤 블록은 못 캐요 (밖에서 벽 너머로 캐기 막기)
+function occList(){const a=[];for(const q in rockObjs){const i=objs[q]&&objs[q].userData.inner;if(i&&i.userData.occ)a.push(...i.userData.occ)}return a}
+function aimBlock(){ray.setFromCamera(CENTER,camera);ray.far=REACH;const h=ray.intersectObjects(rockList().concat(occList()),false)[0];ray.far=Infinity;if(!h||h.object.userData.q==null)return null;return{m:h.object,p:h.point.clone()}}
 function startMine(b){mining={m:b.m,q:b.m.userData.q,s:b.m.userData.s,o:b.m.userData.ore,prog:0,p:b.p}}
 const chips=[];
 function chipBurst(p,color){for(let i=0;i<6;i++){const m=new THREE.Mesh(boxGeo(.1,.1,.1),M(color));m.position.copy(p);scene.add(m);chips.push({m,v:new THREE.Vector3((Math.random()-.5)*3,1.5+Math.random()*2,(Math.random()-.5)*3),life:.6})}}
@@ -775,7 +819,7 @@ function onAll(d){
     let o=others[id];const name=String(d.n||'').slice(0,10)||'이름 없음',color=/^#[0-9a-f]{6}$/i.test(d.c)?d.c:'#888888';
     const lv=clamp(d.pk|0,0,PICKS.length-1);
     if(!o){o=others[id]={name,color,x:+d.x||0,z:+d.z||0,y:0,ry:+d.ry||0,av:avatar(color,name,1,lv)};logMsg(`${esc(name)} 님이 마을에 왔어요`,true);hud()}
-    o.tx=clamp(+d.x||0,-HALF,HALF);o.tz=clamp(+d.z||0,-HALF,HALF);o.ty=clamp(+d.y||0,0,5);o.tr=+d.ry||0;o.mv=!!d.mv;o.mi=!!d.mi;o.last=Date.now();setAvatarPick(o.av,lv);
+    o.tx=clamp(+d.x||0,-HALF,HALF);o.tz=clamp(+d.z||0,-HALF,HALF);o.ty=clamp(+d.y||0,0,9);o.tr=+d.ry||0;o.mv=!!d.mv;o.mi=!!d.mi;o.last=Date.now();setAvatarPick(o.av,lv);
   }else if(d.t==='chat'){const o=others[id];showChat(id,o?o.name:String(d.n||'').slice(0,10),o?o.color:'#888',String(d.text||'').slice(0,60))}
   else if(d.t==='leave'){dropOther(id)}
 }
@@ -802,7 +846,7 @@ function respawnTick(){
       if(st[i]!=='0')continue;if(mm[i]==null){mm[i]=now;continue}
       if(now-mm[i]<ORES[QB[i].o].re*1000)continue;
       const b=QB[i];objs[id].userData.inner.localToWorld(tmpV.set(b.x,0,b.z));
-      const ps=[me,...Object.values(others)];if(ps.some(p=>Math.abs(p.x-tmpV.x)<.85&&Math.abs(p.z-tmpV.z)<.85))continue;
+      const ps=[me,...Object.values(others)];if(ps.some(p=>Math.abs(p.x-tmpV.x)<.85&&Math.abs(p.z-tmpV.z)<.85&&b.y+.5>(p.y||0)&&b.y-.5<(p.y||0)+1.8))continue;
       st=setCh(st,i,'1');delete mm[i];changed=true;
     }
     if(changed)ops.push({o:'rocks',q:id,v:st});
@@ -973,9 +1017,12 @@ function frame(){
       const nx=clamp(me.x+mx,-HALF+.5,HALF-.5),nz=clamp(me.z+mz,-HALF+.5,HALF-.5);const stuck=blocked(me.x,me.z);
       if(stuck||!blocked(nx,me.z))me.x=nx;if(stuck||!blocked(me.x,nz))me.z=nz;
     }
-    me.vy-=22*dt;me.y=Math.max(0,me.y+me.vy*dt);if(me.y===0)me.vy=Math.max(0,me.vy);
+    const fl=groundAt(me.x,me.z,me.y);
+    if(me.y<fl){me.y=fl;me.vy=Math.max(0,me.vy)}
+    me.vy-=22*dt;me.y+=me.vy*dt;if(me.y<=fl){me.y=fl;me.vy=0}
+    me.onGround=me.y<=fl+.001;
     me.ry=yaw+Math.PI;
-    bobT=moving&&me.y===0?bobT+dt*(keys.has('ShiftLeft')?13:9):bobT*.9;
+    bobT=moving&&me.onGround?bobT+dt*(keys.has('ShiftLeft')?13:9):bobT*.9;
     camera.position.set(me.x,EYE+me.y+Math.abs(Math.sin(bobT))*.06,me.z);camera.rotation.set(pitch,yaw,0);
     camera.updateMatrixWorld();
     // 광석 캐기: 누르고 있는 동안 곡괭이질
