@@ -194,7 +194,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='10';
+const VER='11';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -216,25 +216,25 @@ const CAT=[
   {k:'bench',n:'벤치',ic:'🪑',c:'꾸미기',w:1,d:1,p:100},
   {k:'fence',n:'울타리',ic:'🚧',c:'꾸미기',w:1,d:1,p:40,solid:1},
   // 건물 (건축 사무소에 의뢰)
-  {k:'house',n:'통나무 집',ic:'🏠',c:'건물',w:3,d:3,p:800,inc:2,solid:1,enter:1,home:1},
-  {k:'house2',n:'벽돌 2층 집',ic:'🏡',c:'건물',w:3,d:3,p:1600,inc:4,solid:1,enter:1,home:1},
-  {k:'barn',n:'빨간 헛간',ic:'🛖',c:'건물',w:4,d:3,p:1500,inc:5,solid:1,enter:1},
-  {k:'florist',n:'꽃집',ic:'💐',c:'건물',w:3,d:3,p:1800,inc:6,solid:1,enter:1,home:1},
-  {k:'shop',n:'상점',ic:'🏪',c:'건물',w:3,d:3,p:2000,inc:7,solid:1,enter:1,home:1},
-  {k:'builder',n:'건축 사무소',ic:'🏗️',c:'건물',w:3,d:3,p:2000,inc:6,solid:1,enter:1,home:1},
-  {k:'bakery',n:'빵집',ic:'🥐',c:'건물',w:3,d:3,p:2400,inc:8,solid:1,enter:1,home:1},
-  {k:'cafe',n:'카페',ic:'☕',c:'건물',w:3,d:3,p:2800,inc:9,solid:1,enter:1,home:1},
-  {k:'quarry',n:'채석장',ic:'⛏️',c:'건물',w:5,d:5,p:2500},
-  {k:'mansion',n:'2층 큰 집',ic:'🏰',c:'건물',w:4,d:4,p:5000,inc:11,solid:1,enter:1,home:1},
-  {k:'fountain',n:'분수',ic:'⛲',c:'건물',w:2,d:2,p:800,inc:2,solid:1},
-  {k:'play',n:'놀이터',ic:'🛝',c:'건물',w:3,d:3,p:2000,inc:6},
-  {k:'statue',n:'황금 블록 광장',ic:'🟨',c:'건물',w:3,d:3,p:3000,inc:10},
-  {k:'lighthouse',n:'등대',ic:'🗼',c:'건물',w:2,d:2,p:5500,inc:12,solid:1},
-  {k:'clock',n:'시계탑',ic:'🕰️',c:'건물',w:2,d:2,p:5000,inc:14,solid:1},
-  {k:'library',n:'도서관',ic:'📚',c:'건물',w:4,d:4,p:7000,inc:16,solid:1,enter:1},
-  {k:'office',n:'빌딩',ic:'🏢',c:'건물',w:3,d:3,p:8000,inc:22,solid:1,home:1},
-  {k:'hospital',n:'2층 병원',ic:'🏥',c:'건물',w:4,d:4,p:10000,inc:24,solid:1,enter:1},
-  {k:'school',n:'학교',ic:'🏫',c:'건물',w:4,d:3,p:12000,inc:30,solid:1,home:1},
+  {k:'house',n:'통나무 집',ic:'🏠',c:'건물',w:3,d:3,p:1000,inc:2,solid:1,enter:1,home:1},
+  {k:'house2',n:'벽돌 2층 집',ic:'🏡',c:'건물',w:3,d:3,p:2400,inc:4,solid:1,enter:1,home:1},
+  {k:'barn',n:'빨간 헛간',ic:'🛖',c:'건물',w:4,d:3,p:2300,inc:5,solid:1,enter:1},
+  {k:'florist',n:'꽃집',ic:'💐',c:'건물',w:3,d:3,p:2700,inc:6,solid:1,enter:1,home:1},
+  {k:'shop',n:'상점',ic:'🏪',c:'건물',w:3,d:3,p:3000,inc:7,solid:1,enter:1,home:1},
+  {k:'builder',n:'건축 사무소',ic:'🏗️',c:'건물',w:3,d:3,p:3000,inc:6,solid:1,enter:1,home:1},
+  {k:'bakery',n:'빵집',ic:'🥐',c:'건물',w:3,d:3,p:3600,inc:8,solid:1,enter:1,home:1},
+  {k:'cafe',n:'카페',ic:'☕',c:'건물',w:3,d:3,p:4200,inc:9,solid:1,enter:1,home:1},
+  {k:'quarry',n:'채석장',ic:'⛏️',c:'건물',w:5,d:5,p:3800},
+  {k:'mansion',n:'2층 큰 집',ic:'🏰',c:'건물',w:4,d:4,p:7500,inc:11,solid:1,enter:1,home:1},
+  {k:'fountain',n:'분수',ic:'⛲',c:'건물',w:2,d:2,p:1200,inc:2,solid:1},
+  {k:'play',n:'놀이터',ic:'🛝',c:'건물',w:3,d:3,p:3000,inc:6},
+  {k:'statue',n:'황금 블록 광장',ic:'🟨',c:'건물',w:3,d:3,p:4500,inc:10},
+  {k:'lighthouse',n:'등대',ic:'🗼',c:'건물',w:2,d:2,p:8300,inc:12,solid:1},
+  {k:'clock',n:'시계탑',ic:'🕰️',c:'건물',w:2,d:2,p:7500,inc:14,solid:1},
+  {k:'library',n:'도서관',ic:'📚',c:'건물',w:4,d:4,p:10500,inc:16,solid:1,enter:1},
+  {k:'office',n:'빌딩',ic:'🏢',c:'건물',w:3,d:3,p:12000,inc:22,solid:1,home:1},
+  {k:'hospital',n:'2층 병원',ic:'🏥',c:'건물',w:4,d:4,p:15000,inc:24,solid:1,enter:1},
+  {k:'school',n:'학교',ic:'🏫',c:'건물',w:4,d:3,p:18000,inc:30,solid:1,home:1},
   // 가구 (1m 칸, 집 안이나 빈 땅에)
   {k:'bed',n:'침대',ic:'🛏️',c:'가구',w:1,d:2,p:300,fine:1},
   {k:'sofa',n:'소파',ic:'🛋️',c:'가구',w:2,d:1,p:350,fine:1},
