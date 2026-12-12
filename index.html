@@ -32,6 +32,8 @@ input:focus{border-color:#3d8b4f}
 #saved{margin-top:6px;display:flex;flex-direction:column;gap:6px}
 #saved .sv{display:flex;align-items:center;gap:8px;background:#f2f5f8;border-radius:10px;padding:6px 6px 6px 12px;font-size:14px}
 #saved .sv span{flex:1}
+#saved .delv{background:#fbe3e0;color:#c0392b}
+#saved .delv:hover{background:#f6cfca}
 #homeerr{color:#c0392b;min-height:20px;margin-top:12px;font-size:14px}
 #ver{position:absolute;right:12px;bottom:10px;color:#5b6b78;font-size:12px}
 .small{font-size:13px;color:#5b6b78}
@@ -787,9 +789,15 @@ $('joincode').addEventListener('keydown',e=>{if(e.key==='Enter')$('join').click(
 function renderSaved(){
   let L=[];try{L=JSON.parse(store.get('umList')||'[]')}catch(e){}L=L.filter(v=>store.get('umV:'+v.code));
   $('savedwrap').classList.toggle('hide',!L.length);
-  $('saved').innerHTML=L.slice(0,4).map(v=>`<div class="sv"><span>코드 <b>${esc(v.code)}</b> · 물건 ${v.n}개 · ${new Date(v.t).toLocaleDateString('ko-KR')}</span><button class="main" data-c="${esc(v.code)}">이어서</button></div>`).join('');
+  $('saved').innerHTML=L.slice(0,4).map(v=>`<div class="sv"><span>코드 <b>${esc(v.code)}</b> · 물건 ${v.n}개 · ${new Date(v.t).toLocaleDateString('ko-KR')}</span><button class="main" data-c="${esc(v.code)}">이어서</button><button class="delv" data-del="${esc(v.code)}">삭제</button></div>`).join('');
 }
-$('saved').addEventListener('click',e=>{const c=e.target.dataset.c;if(!c||!myName())return;const v=loadSaved(c);if(v)hostStart(c,v)});
+$('saved').addEventListener('click',e=>{const d=e.target.dataset.del;if(d){deleteVillage(d);return}const c=e.target.dataset.c;if(!c||!myName())return;const v=loadSaved(c);if(v)hostStart(c,v)});
+function deleteVillage(c){
+  if(!confirm("마을 "+c+" 을(를) 이 컴퓨터에서 지울까요?\n지우면 되살릴 수 없어요. (백업 파일이 있으면 그걸로 다시 불러올 수 있어요)"))return;
+  try{localStorage.removeItem("umV:"+c);for(let i=localStorage.length-1;i>=0;i--){const k=localStorage.key(i);if(k&&k.startsWith("umBag:"+c+":"))localStorage.removeItem(k)}}catch(e){}
+  let L=[];try{L=JSON.parse(store.get("umList")||"[]")}catch(e){}store.set("umList",JSON.stringify(L.filter(v=>v.code!==c)));
+  renderSaved();toast("마을 "+c+" 을(를) 지웠어요");
+}
 renderSaved();
 $('importbtn').addEventListener('click',()=>$('importfile').click());
 $('importfile').addEventListener('change',async e=>{
