@@ -82,6 +82,7 @@ input:focus{border-color:#3d8b4f}
 #hotbar .slot{background:rgba(139,139,139,.55);border-color:rgba(90,90,90,.8)}
 #hotbar .slot.on{border:3px solid #fff;box-shadow:inset 0 0 0 2px #1b1b1b}
 .slot .n{position:absolute;right:2px;bottom:0;font-size:14px;font-weight:800;color:#fff;text-shadow:1px 1px 0 #3a3a3a}
+.slot .du{position:absolute;left:5px;right:5px;bottom:4px;height:4px;background:#111}.slot .du i{display:block;height:100%}
 .slot .k{position:absolute;left:3px;top:1px;font-size:10px;color:#f0f0f0;text-shadow:1px 1px 0 #333}
 .slot.cur{outline:3px solid #f1c40f;outline-offset:-3px}
 #heldname{position:fixed;left:50%;bottom:104px;transform:translateX(-50%);color:#fff;text-shadow:1px 1px 0 #333,0 0 4px #000;font-weight:700;font-size:15px;z-index:5;pointer-events:none;transition:opacity .4s}
@@ -194,7 +195,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='8';
+const VER='9';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -278,20 +279,20 @@ const ORES=[
 ];
 // 곡괭이: 단계가 오를수록 더 비싼 광석까지 캘 수 있어요 (단계 번호 = 캘 수 있는 마지막 광석)
 const PICKS=[
-  {n:'낡은 곡괭이',c:0x8b6a45,cost:0},
-  {n:'구리 곡괭이',c:0xe07b39,cost:800},
-  {n:'철 곡괭이',c:0xd6dadf,cost:3000},
-  {n:'금 곡괭이',c:0xf5c518,cost:9000},
-  {n:'에메랄드 곡괭이',c:0x17d36b,cost:25000},
+  {n:'낡은 곡괭이',c:0x8b6a45,cost:0,dur:60},
+  {n:'구리 곡괭이',c:0xe07b39,cost:800,dur:150},
+  {n:'철 곡괭이',c:0xd6dadf,cost:3000,dur:300},
+  {n:'금 곡괭이',c:0xf5c518,cost:9000,dur:500},
+  {n:'에메랄드 곡괭이',c:0x17d36b,cost:25000,dur:1200},
 ];
 
 // 검: 공격력
 const SWORDS=[
-  {n:'나무 검',c:0xa07a4a,dmg:4,cost:100},
-  {n:'돌 검',c:0x9a9a9a,dmg:5,cost:400},
-  {n:'철 검',c:0xe0e4e8,dmg:7,cost:1500},
-  {n:'금 검',c:0xf5c518,dmg:8,cost:4000},
-  {n:'에메랄드 검',c:0x17d36b,dmg:11,cost:12000},
+  {n:'나무 검',c:0xa07a4a,dmg:4,cost:100,dur:60},
+  {n:'돌 검',c:0x9a9a9a,dmg:5,cost:400,dur:130},
+  {n:'철 검',c:0xe0e4e8,dmg:7,cost:1500,dur:250},
+  {n:'금 검',c:0xf5c518,dmg:8,cost:4000,dur:400},
+  {n:'에메랄드 검',c:0x17d36b,dmg:11,cost:12000,dur:1000},
 ];
 // 몬스터 (밤에만 나와요)
 const MONS=[
@@ -303,8 +304,8 @@ const MAXHP=20;
 // 가방에 들어가는 것들
 const ITEMS={};
 ORES.forEach((o,i)=>ITEMS['o'+i]={n:o.n,ic:o.ic,stack:64,sell:o.p,ore:i});
-PICKS.forEach((p,i)=>ITEMS['pk'+i]={n:p.n,ic:'⛏️',stack:1,pick:i,price:p.cost||50,col:p.c});
-SWORDS.forEach((w,i)=>ITEMS['sw'+i]={n:w.n,ic:'🗡️',stack:1,sword:i,dmg:w.dmg,price:w.cost,col:w.c});
+PICKS.forEach((p,i)=>ITEMS['pk'+i]={n:p.n,ic:'⛏️',stack:1,pick:i,price:p.cost||50,col:p.c,dur:p.dur});
+SWORDS.forEach((w,i)=>ITEMS['sw'+i]={n:w.n,ic:'🗡️',stack:1,sword:i,dmg:w.dmg,price:w.cost,col:w.c,dur:w.dur});
 Object.assign(ITEMS,{
   apple:{n:'사과',ic:'🍎',stack:64,food:4,price:20,col:0xd0302a},
   bread:{n:'빵',ic:'🍞',stack:64,food:8,price:40,col:0xc8903a},
@@ -906,7 +907,7 @@ const held=()=>inv[sel];
 const heldK=()=>inv[sel]?inv[sel][0]:null;
 function loadInv(extra){
   invKey='umInv6:'+code+':'+me.name;let d=null;try{d=JSON.parse(store.get(invKey))}catch(e){}
-  if(d&&Array.isArray(d.s)){inv=Array.from({length:36},(_,i)=>{const s=d.s[i];return Array.isArray(s)&&itemDef(s[0])&&s[1]>0?[s[0],Math.min(s[1]|0,itemDef(s[0]).stack)]:null});sel=clamp(d.sel|0,0,8)}
+  if(d&&Array.isArray(d.s)){inv=Array.from({length:36},(_,i)=>{const s=d.s[i];return Array.isArray(s)&&itemDef(s[0])&&s[1]>0?(itemDef(s[0]).dur&&s[2]>0?[s[0],1,Math.min(s[2]|0,itemDef(s[0]).dur)]:[s[0],Math.min(s[1]|0,itemDef(s[0]).stack)]):null});sel=clamp(d.sel|0,0,8)}
   else{
     // 처음: 기본 곡괭이(예전에 산 곡괭이), 나무 검, 빵 3개, 예전 가방의 광석
     inv=new Array(36).fill(null);sel=0;
@@ -922,16 +923,21 @@ function saveInv(){if(invKey)store.set(invKey,JSON.stringify({s:inv,sel}))}
 function invRoom(k){const d=itemDef(k);if(!d)return 0;let r=0;for(const s of inv){if(!s)r+=d.stack;else if(s[0]===k)r+=d.stack-s[1]}return r}
 function invCount(k){let n=0;for(const s of inv)if(s&&s[0]===k)n+=s[1];return n}
 // 넣고 남은 개수를 돌려줘요
-function invAdd(k,n,quiet){const d=itemDef(k);if(!d)return n;
+function invAdd(k,n,quiet,u){const d=itemDef(k);if(!d)return n;
   for(const s of inv)if(s&&s[0]===k&&s[1]<d.stack){const a=Math.min(n,d.stack-s[1]);s[1]+=a;n-=a;if(!n)break}
-  for(let i=0;i<36&&n>0;i++)if(!inv[i]){const a=Math.min(n,d.stack);inv[i]=[k,a];n-=a}
+  for(let i=0;i<36&&n>0;i++)if(!inv[i]){const a=Math.min(n,d.stack);inv[i]=d.dur&&u>0&&u<d.dur?[k,a,u|0]:[k,a];n-=a}
   if(!quiet){saveInv();renderInv()}return n}
 function invRemove(k,n){for(let i=35;i>=0&&n>0;i--){const s=inv[i];if(s&&s[0]===k){const a=Math.min(n,s[1]);s[1]-=a;n-=a;if(!s[1])inv[i]=null}}saveInv();renderInv()}
+// 손에 든 도구가 닳아요. 0 이 되면 부서져요
+function wearHeld(n=1){const s=inv[sel],d=s&&itemDef(s[0]);if(!d||!d.dur)return;const before=s[2]??d.dur;s[2]=before-n;
+  if(s[2]<=0){inv[sel]=null;toast(`${d.ic} ${d.n}이(가) 부서졌어요!`);beep(900,120,.25,'sawtooth',.08);beep(500,80,.3,'square',.06,.08)}
+  else if(before>d.dur*.1&&s[2]<=d.dur*.1)toast(`${d.ic} ${d.n}이(가) 곧 부서져요 (${s[2]}/${d.dur})`);
+  saveInv();renderInv()}
 function takeHeld(n=1){const s=inv[sel];if(!s)return;s[1]-=n;if(s[1]<=0)inv[sel]=null;saveInv();renderInv()}
 // 가방에 다 안 들어가면 내 발밑에 떨어뜨려요
-function giveMe(k,n,quiet){const left=invAdd(k,n);const d=itemDef(k);if(n-left>0&&!quiet)toast(`+${n-left} ${d.ic} ${d.n}`);if(left>0){toast('가방이 꽉 찼어요. 남은 건 땅에 떨어뜨렸어요');send('spill',{k,q:left,x:me.x,z:me.z,y:me.y})}}
-function setSel(i){sel=(i+9)%9;saveInv();renderInv();const s=held();const e=$('heldname');e.textContent=s?itemDef(s[0]).n:'';e.style.opacity=s?1:0;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,1500)}
-const slotHTML=(s,i,extra='')=>{const d=s&&itemDef(s[0]);return`<div class="slot${extra}" data-i="${i}" title="${d?esc(d.n):''}">${d?d.ic:''}${s&&s[1]>1?`<span class="n">${s[1]}</span>`:''}</div>`};
+function giveMe(k,n,quiet,u){const left=invAdd(k,n,false,u);const d=itemDef(k);if(n-left>0&&!quiet)toast(`+${n-left} ${d.ic} ${d.n}`);if(left>0){toast('가방이 꽉 찼어요. 남은 건 땅에 떨어뜨렸어요');send('spill',{k,q:left,u,x:me.x,z:me.z,y:me.y})}}
+function setSel(i){sel=(i+9)%9;saveInv();renderInv();const s=held();const e=$('heldname');const dd=s&&itemDef(s[0]);e.textContent=dd?dd.n+(dd.dur?` (내구도 ${s[2]??dd.dur}/${dd.dur})`:''):'';e.style.opacity=s?1:0;clearTimeout(e._t);e._t=setTimeout(()=>e.style.opacity=0,1500)}
+const slotHTML=(s,i,extra='')=>{const d=s&&itemDef(s[0]);return`<div class="slot${extra}" data-i="${i}" title="${d?esc(d.n)+(d.dur?` (내구도 ${s[2]??d.dur}/${d.dur})`:''):''}">${d?d.ic:''}${s&&s[1]>1?`<span class="n">${s[1]}</span>`:''}${d&&d.dur&&s[2]!=null&&s[2]<d.dur?`<span class="du"><i style="width:${s[2]/d.dur*100}%;background:hsl(${s[2]/d.dur*120},85%,45%)"></i></span>`:''}</div>`};
 let cursor=-1;
 function renderInv(){
   $('hotbar').innerHTML=inv.slice(0,9).map((s,i)=>slotHTML(s,i,i===sel?' on':'').replace('</div>',`<span class="k">${i+1}</span></div>`)).join('');
@@ -947,8 +953,8 @@ $('invgrid').addEventListener('click',e=>{const el=e.target.closest('.slot');if(
   if(cursor<0){if(inv[i])cursor=i}
   else{if(i!==cursor){const a=inv[cursor],b=inv[i];if(b&&a&&a[0]===b[0]){const st=itemDef(a[0]).stack,m=Math.min(a[1],st-b[1]);b[1]+=m;a[1]-=m;if(!a[1])inv[cursor]=null}else{inv[cursor]=b;inv[i]=a}}cursor=-1;saveInv()}
   renderInv()});
-$('dropbtn').addEventListener('click',()=>{if(cursor<0||!inv[cursor]){toast('버릴 칸을 먼저 눌러 집어 주세요');return}const [k,n]=inv[cursor];inv[cursor]=null;cursor=-1;saveInv();renderInv();
-  send('spill',{k,q:n,x:me.x-Math.sin(yaw)*1.2,z:me.z-Math.cos(yaw)*1.2,y:me.y})});
+$('dropbtn').addEventListener('click',()=>{if(cursor<0||!inv[cursor]){toast('버릴 칸을 먼저 눌러 집어 주세요');return}const [k,n,u]=inv[cursor];inv[cursor]=null;cursor=-1;saveInv();renderInv();
+  send('spill',{k,q:n,u,x:me.x-Math.sin(yaw)*1.2,z:me.z-Math.cos(yaw)*1.2,y:me.y})});
 
 // ---------- 하트 ----------
 let lastHurt=0,lastRegen=0,dead=false;
@@ -1067,7 +1073,7 @@ function openWin(kind){
 function closeWin(){if(!winKind)return;winKind=null;cursor=-1;$('invwin').classList.add('hide');$('shopwin').classList.add('hide');showLockHint();if(!lockFailed)lockMouse()}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeWin));
 function itemInfo(k){const d=itemDef(k),c=CK[k];
-  if(d.pick!=null)return`${ORES[d.pick].n}까지 캐요 · 더 빨리 캐요`;if(d.sword!=null)return`공격력 ${d.dmg}`;if(d.food)return`먹으면 ❤ +${d.food/2}`;
+  if(d.pick!=null)return`${ORES[d.pick].n}까지 캐요 · 더 빨리 캐요 · 내구도 ${d.dur}`;if(d.sword!=null)return`공격력 ${d.dmg} · 내구도 ${d.dur}`;if(d.food)return`먹으면 ❤ +${d.food/2}`;
   if(c&&c.fine)return c.tile?'바닥 타일 · 1m 칸':`가구 · ${c.w}×${c.d}m`;if(c)return`${c.w}×${c.d}칸`;return''}
 function renderShop(){
   const kind=winKind;$('shopmoney').textContent='🪙 '+won(myMoney());
@@ -1169,7 +1175,7 @@ function monHitFx(m){m.av.scale.setScalar(1.12);chipBurst(m.av.position.clone().
 function aimMonster(){const gs=Object.values(mons).map(m=>m.av);if(!gs.length)return null;ray.setFromCamera(CENTER,camera);ray.far=3.6;const h=ray.intersectObjects(gs.concat(nearWalls()),true).find(x=>!x.object.userData.hbar);ray.far=Infinity;if(!h||!h.object.userData.mon)return null;for(const id in mons){let o=h.object;while(o){if(o===mons[id].av)return id;o=o.parent}}return null}
 function nearWalls(){const a=[];for(const id in objs)if(near(id,6)&&isBld(CK[W.items[id]?.[0]]))a.push(objs[id]);return a}
 function attack(mid){const now=performance.now();if(now-lastAtk<420)return;lastAtk=now;handSw=.01;
-  const d=itemDef(heldK());const dmg=d?.dmg||(d&&d.pick!=null?2:1);send('hit',{mid,dmg});const m=mons[mid];if(m)monHitFx(m);beep(160,70,.1,'square',.07)}
+  const d=itemDef(heldK());const dmg=d?.dmg||(d&&d.pick!=null?2:1);send('hit',{mid,dmg});if(d&&d.dur)wearHeld(d.sword!=null?1:2);const m=mons[mid];if(m)monHitFx(m);beep(160,70,.1,'square',.07)}
 
 // ---------- 떨어진 물건 (밟으면 주워요) ----------
 const dropObjs={};const pickWait={};
@@ -1280,9 +1286,9 @@ function monTick(){
   }
   if(ch||now-lastMonPub>=200){lastMonPub=now;const a=Object.entries(msim).map(([id,m])=>[id,m.t,+m.x.toFixed(2),+m.z.toFixed(2),+m.ry.toFixed(2),m.hp]);pub(TP+code+'/w',{t:'mons',a});setMons(a)}
 }
-function spawnDrop(k,n,x,y,z){const id='d'+(dNext++)+rid().slice(0,3);drops[id]={k,n,x,y,z,t:Date.now()};pub(TP+code+'/w',{t:'drop',id,k,n,x,y,z});addDrop(id,k,n,x,y,z)}
+function spawnDrop(k,n,x,y,z,u){const id='d'+(dNext++)+rid().slice(0,3);drops[id]={k,n,x,y,z,u,t:Date.now()};pub(TP+code+'/w',{t:'drop',id,k,n,x,y,z});addDrop(id,k,n,x,y,z)}
 function killDrop(id){delete drops[id];pub(TP+code+'/w',{t:'dgone',id});delDrop(id)}
-function giveTo(id,k,n){if(!n)return;if(id===MYID)giveMe(k,n);else pub(TP+code+'/c/'+id,{t:'give',k,n})}
+function giveTo(id,k,n,u){if(!n)return;if(id===MYID)giveMe(k,n,false,u);else pub(TP+code+'/c/'+id,{t:'give',k,n,u})}
 // 1개 75%, 2개 20%, 3개 5%
 const rollOre=()=>{const r=Math.random();return r<.75?1:r<.95?2:3};
 function onHostMsg(d){
@@ -1325,10 +1331,10 @@ function act(id,a,v){
     if(pos){const dx=pos.x-tmpV.x,dz=pos.z-tmpV.z,l=Math.hypot(dx,dz)||1;tmpV.x+=dx/l*.75;tmpV.z+=dz/l*.75}
     spawnDrop('o'+b.o,rollOre(),tmpV.x,tmpV.y,tmpV.z);
   }else if(a==='pick'){
-    const dr=drops[v.did];if(!dr)return;killDrop(v.did);giveTo(id,dr.k,dr.n);
+    const dr=drops[v.did];if(!dr)return;killDrop(v.did);giveTo(id,dr.k,dr.n,dr.u);
   }else if(a==='spill'){
     const k=String(v.k),n=v.q;if(!itemDef(k)||!Number.isInteger(n)||n<1||n>64)return;
-    spawnDrop(k,n,clamp(+v.x||0,-HALF+1,HALF-1),clamp((+v.y||0)+1,0,10),clamp(+v.z||0,-HALF+1,HALF-1));
+    spawnDrop(k,n,clamp(+v.x||0,-HALF+1,HALF-1),clamp((+v.y||0)+1,0,10),clamp(+v.z||0,-HALF+1,HALF-1),v.u>0?v.u|0:undefined);
   }else if(a==='hit'){
     const m=msim[v.mid];if(!m)return;m.hp-=clamp(+v.dmg||1,1,12);
     if(pos){const dx=m.x-pos.x,dz=m.z-pos.z,l=Math.hypot(dx,dz)||1;m.kx=dx/l;m.kz=dz/l}
@@ -1362,7 +1368,7 @@ function onClientMsg(d){
   else if(d.t==='mons'&&Array.isArray(d.a))setMons(d.a);
   else if(d.t==='drop')addDrop(String(d.id),d.k,d.n|0,+d.x,+d.y,+d.z);
   else if(d.t==='dgone')delDrop(String(d.id));
-  else if(d.t==='give'&&itemDef(d.k)&&(d.n|0)>0)giveMe(d.k,d.n|0);
+  else if(d.t==='give'&&itemDef(d.k)&&(d.n|0)>0)giveMe(d.k,d.n|0,false,d.u>0?d.u|0:undefined);
   else if(d.t==='hurt')hurtMe(clamp(d.d|0,0,10),+d.x,+d.z);
   else if(d.t==='no')toast(String(d.msg||''));
   else if(d.t==='old')bar('내 화면이 옛 버전이에요. 새로 고침해 주세요');
@@ -1505,7 +1511,7 @@ function frame(){
         if(mining.o<=tier){swingNow=true;
           handSw+=dt/.45;if(handSw>=1){handSw-=1;tock();chipBurst(mining.p,ORE_CHIP[mining.o]);mining.m.scale.setScalar(.93)}
           mining.prog+=dt/ORES[mining.o].t*(1+.25*(tier-mining.o));
-          if(mining.prog>=1){mining.m.userData.done=true;thud();send('mine',{q:mining.q,s:mining.s});chipBurst(mining.p,ORE_CHIP[mining.o]);mining=null}
+          if(mining.prog>=1){mining.m.userData.done=true;thud();send('mine',{q:mining.q,s:mining.s});wearHeld(1);chipBurst(mining.p,ORE_CHIP[mining.o]);mining=null}
         }
       }else{mining=null;
         const tid=!takeLock&&aimTake();
