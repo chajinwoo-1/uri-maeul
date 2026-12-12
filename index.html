@@ -195,7 +195,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='16';
+const VER='17';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -1276,7 +1276,7 @@ function aimUse(){const h=castFirst(useMeshes());if(!h)return null;let o=h.objec
 function aimBlock(){const h=castFirst(rockList().concat(occList()));if(!h||h.object.userData.q==null)return null;return{m:h.object,p:h.point.clone()}}
 // 놓은 작은 물건 (건물이 아닌 것)을 겨누기. 벽이 가리면 안 돼요
 function aimTake(){const gs=[];for(const id in objs){if(!near(id,7))continue;objs[id].userData.iid=id;gs.push(objs[id])}
-  const h=castFirst(gs);if(!h)return null;let o=h.object;while(o&&o.userData.iid==null)o=o.parent;if(!o)return null;const it=W.items[o.userData.iid];if(!it||isBld(CK[it[0]])||TREES.has(it[0]))return null;return o.userData.iid}
+  const h=castFirst(gs);if(!h)return null;let o=h.object;while(o&&o.userData.iid==null)o=o.parent;if(!o)return null;const it=W.items[o.userData.iid];if(!it||isBld(CK[it[0]])||TREES.has(it[0]))return null;if(it[0]==='water'){const hd=ITEMS[held()?.[0]];if(hd&&hd.rod!=null)return null}return o.userData.iid}
 function aimTree(){const gs=[];for(const id in objs){const it=W.items[id];if(!it||!near(id,6))continue;if(TREES.has(it[0])||isBld(CK[it[0]])){objs[id].userData.iid=id;gs.push(objs[id])}}
   const h=castFirst(gs);if(!h)return null;let o=h.object;while(o&&o.userData.iid==null)o=o.parent;if(!o)return null;const it=W.items[o.userData.iid];return it&&TREES.has(it[0])?o.userData.iid:null}
 let chop=null;const fallers=[];
@@ -1733,9 +1733,9 @@ function frame(){
       else if(chop&&W.items[chop.id]&&lmb){aimText=`🌳 나무 베는 중… ${Math.min(chop.hits,TREE_HP)}/${TREE_HP}`;aimProg=chop.hits/TREE_HP}
       else if(!toolK&&frameN%6===0&&aimTree()){showAim.last=hd&&hd.axe!=null?(isBroken(held())?'🪓 도끼가 부서졌어요. ⚒️ 대장간에서 고쳐 주세요':`🌳 나무 · 왼쪽 꾹: 도끼로 베기 (${Math.ceil(TREE_HP/hd.pw)}번)`):'🌳 나무 · 🪓 도끼를 들어야 벨 수 있어요'}
       else if(taking){const it=W.items[taking.id];aimText=it?`${CK[it[0]].ic} ${CK[it[0]].n} 가방에 넣는 중…`:null;aimProg=taking.prog}
-      else if(frameN%6===0||showAim.last){const u=!winKind&&aimUse();const dr=!u&&!winKind&&castFirst(doorList());
+      else if(frameN%6===0){const u=!winKind&&aimUse();const dr=!u&&!winKind&&castFirst(doorList());
         showAim.last=u?(u==='shop'?'🛒 오른쪽 클릭(F): 상점':u==='builder'?'📜 오른쪽 클릭(F): 건물 의뢰':u==='smith'?'⚒️ 오른쪽 클릭(F): 도구 수리·강화':'💰 오른쪽 클릭(F): 팔기'):dr&&dr.object.userData.door?'🚪 오른쪽 클릭(F): 문 열기·닫기':null;
-        if(!showAim.last&&!toolK&&!winKind&&frameN%6===0){const tid=aimTake();if(tid){const c=CK[W.items[tid][0]];showAim.last=`${c.ic} ${c.n} · 왼쪽 꾹: 가방에 넣기${W.items[tid][0]==='bed'?' · 오른쪽 클릭: 자기':''}`}}}
+        if(!showAim.last&&!toolK&&!winKind){const tid=aimTake();if(tid){const c=CK[W.items[tid][0]];showAim.last=`${c.ic} ${c.n} · 왼쪽 꾹: 가방에 넣기${W.items[tid][0]==='bed'?' · 오른쪽 클릭: 자기':''}`}}}
       if(!aimText&&!mining&&!taking)aimText=showAim.last||null}
     if(fish)aimText=fish.phase==='bite'?'❗ 입질! 지금 오른쪽 클릭(F)!':'🎣 기다리는 중… 찌가 쑥 들어가면 오른쪽 클릭';
     else if(hd&&hd.rod!=null&&!winKind&&frameN%4===0)showAim.rod=aimWater()?'🎣 오른쪽 클릭(F): 낚싯대 던지기':'🎣 강가로 가서 물을 보고 던져요';
