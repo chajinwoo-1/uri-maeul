@@ -195,7 +195,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='14';
+const VER='15';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -212,6 +212,7 @@ const CAT=[
   {k:'tree',n:'네모 나무',ic:'🌳',c:'길·자연',w:1,d:1,p:100},
   {k:'bush',n:'덤불',ic:'🌿',c:'길·자연',w:1,d:1,p:50},
   {k:'flower',n:'꽃밭',ic:'🌷',c:'길·자연',w:1,d:1,p:120},
+  {k:'water',n:'강물',ic:'🌊',c:'길·자연',w:1,d:1,p:60,solid:1},
   {k:'pond',n:'연못',ic:'💧',c:'길·자연',w:2,d:2,p:400,solid:1},
   {k:'lamp',n:'가로등',ic:'💡',c:'꾸미기',w:1,d:1,p:150},
   {k:'bench',n:'벤치',ic:'🪑',c:'꾸미기',w:1,d:1,p:100},
@@ -336,6 +337,22 @@ Object.assign(ITEMS,{
   string:{n:'거미줄',ic:'🕸️',stack:64,sell:20,col:0xeeeeee},
   bone:{n:'뼈',ic:'🦴',stack:64,sell:25,col:0xf0ead8},
 });
+// 낚싯대: 좋을수록 귀한 물고기가 잘 물어요
+const RODS=[{n:'나무 낚싯대',c:0xa07a4a,cost:150,dur:80,luck:0},{n:'철 낚싯대',c:0xd6dadf,cost:1500,dur:200,luck:1},{n:'황금 낚싯대',c:0xf5c518,cost:6000,dur:400,luck:2}];
+RODS.forEach((r,i)=>ITEMS['rod'+i]={n:r.n,ic:'🎣',stack:1,rod:i,luck:r.luck,price:r.cost,col:r.c,dur:r.dur});
+// 물고기: 잘 잡히는 것(w 큼)은 싸고, 귀한 것은 비싸고 입질이 짧아요(win 초)
+const FISH=[
+  {k:'f0',n:'피라미',ic:'🐟',sell:5,w:40,win:1.5,col:0xb8c4cc,food:2},
+  {k:'f1',n:'붕어',ic:'🐟',sell:12,w:26,win:1.3,col:0x8a8a5a,food:2},
+  {k:'junk',n:'낡은 장화',ic:'👢',sell:1,w:7,win:1.6,col:0x5a3a20,junk:1},
+  {k:'f2',n:'잉어',ic:'🐠',sell:30,w:14,win:1.1,col:0xd08a3a,food:3},
+  {k:'f3',n:'메기',ic:'🐡',sell:60,w:8,win:1,col:0x5a5040,food:3},
+  {k:'f4',n:'송어',ic:'🐟',sell:110,w:4.5,win:.85,col:0x9ab0a0},
+  {k:'f5',n:'연어',ic:'🐟',sell:200,w:2.5,win:.75,col:0xf08060},
+  {k:'f6',n:'철갑상어',ic:'🦈',sell:500,w:1,win:.62,col:0x6a7080},
+  {k:'f7',n:'황금 잉어',ic:'✨',sell:1500,w:.25,win:.5,col:0xf5c518},
+];
+FISH.forEach((f,i)=>{f.rank=i;ITEMS[f.k]={n:f.n,ic:f.ic,stack:64,sell:f.sell,col:f.col,food:f.food,fish:1}});
 const isBld=c=>!!c&&c.c==='건물';
 function itemDef(k){
   if(!k||typeof k!=='string')return null;if(ITEMS[k])return ITEMS[k];
@@ -514,6 +531,7 @@ grid.material.transparent=true;grid.material.opacity=.13;grid.position.y=.04;gri
 const B={
   walk(g){bx(g,2,.1,2,MT('stone',0xdedede),0,0,0,false)},
   plaza(g){bx(g,2,.08,2,MT('sand'),0,0,0,false)},
+  water(g){bx(g,2,.04,2,MT('sand',0x8a7a50),0,0,0,false);bx(g,2,.1,2,waterMat,0,.02,0,false)},
   pine(g,s){const k=.85+(s%5)*.07;g.scale.setScalar(k);bx(g,.5,1.4,.5,MT('log'),0,0,0);const lm=MT('leaves',0x8fb8a0);
     [[1.9,.7,.9],[1.5,.7,1.6],[1.1,.6,2.3],[.6,.6,2.9]].forEach(([w,h,y])=>bx(g,w,h,w,lm,0,y,0))},
   tree(g,s){const k=.85+(s%4)*.08;g.scale.setScalar(k);bx(g,.5,2,.5,MT('log'),0,0,0);const lm=MT('leaves',pick([0xffffff,0xd8f0c0,0xc8e8a8],s));
@@ -833,7 +851,8 @@ function pickaxeModel(lv){
   return g;
 }
 function swordModel(lv){const g=new THREE.Group();bx(g,.07,.07,.3,MT('log'),0,-.035,.12);bx(g,.3,.07,.07,0x3a3a3a,0,-.035,.28);bx(g,.09,.05,.78,M(SWORDS[lv].c),0,-.025,.7);bx(g,.05,.03,.1,M(SWORDS[lv].c),0,-.015,1.12);return g}
-function itemModel(k){const d=itemDef(k),g=new THREE.Group();if(!d)return g;if(d.pick!=null)return pickaxeModel(d.pick);if(d.sword!=null)return swordModel(d.sword);
+function rodModel(lv){const g=new THREE.Group();bx(g,.06,.06,1.5,MT('log'),0,-.03,.6);bx(g,.04,.04,.4,M(RODS[lv].c),0,-.02,1.5);bx(g,.12,.12,.08,0x333333,.07,-.11,.2);bx(g,.015,.015,.015,0xffffff,0,0,1.72);return g}
+function itemModel(k){const d=itemDef(k),g=new THREE.Group();if(!d)return g;if(d.pick!=null)return pickaxeModel(d.pick);if(d.sword!=null)return swordModel(d.sword);if(d.rod!=null)return rodModel(d.rod);
   bx(g,.3,.3,.3,d.ore!=null?oreMat[d.ore]:M(d.col||0xb08a55),0,-.15,.35);return g}
 function avatar(color,name,sc=1,held=null){
   const g=new THREE.Group(),c=new THREE.Color(color).getHex();
@@ -868,7 +887,7 @@ const others={};   // id -> {name,color,x,z,y,ry,tx,tz,ty,tr,mv,mi,hp,last,av}
 const hand=new THREE.Group();camera.add(hand);hand.position.set(.34,-.36,-.55);
 let handPick=null,handK='~';
 function setHandItem(k){if(handPick)hand.remove(handPick);handPick=new THREE.Group();const d=itemDef(k);
-  if(d&&(d.pick!=null||d.sword!=null)){const p=itemModel(k);p.rotation.y=Math.PI;p.scale.setScalar(.55);handPick.add(p);handPick.rotation.set(.75,-.3,.3)}
+  if(d&&(d.pick!=null||d.sword!=null||d.rod!=null)){const p=itemModel(k);p.rotation.y=Math.PI;p.scale.setScalar(.55);handPick.add(p);handPick.rotation.set(.75,-.3,.3)}
   else if(d){const p=new THREE.Group();bx(p,.2,.2,.2,d.ore!=null?oreMat[d.ore]:M(d.col||0xb08a55),0,-.1,0);handPick.add(p);handPick.rotation.set(.3,-.5,0);handPick.position.set(-.02,.02,-.08)}
   else{const p=new THREE.Group();bx(p,.12,.12,.42,0xf2c9a0,0,-.06,.05);handPick.add(p);handPick.rotation.set(.35,-.1,0);handPick.position.set(.04,-.06,0)}
   handPick.traverse(o=>{if(o.isMesh){o.castShadow=false;o.receiveShadow=false}});hand.add(handPick)}
@@ -1078,11 +1097,39 @@ function sleepNow(){
   let ov=$('sleepov');if(!ov){ov=document.createElement('div');ov.id='sleepov';ov.style.cssText='position:fixed;inset:0;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:bold 34px Malgun Gothic,sans-serif;opacity:0;transition:opacity .6s;pointer-events:none;z-index:40';ov.textContent='💤 쿨쿨…';document.body.appendChild(ov)}
   ov.style.opacity=1;setTimeout(()=>{send('sleep',{});me.hp=MAXHP;renderHearts()},700);setTimeout(()=>{ov.style.opacity=0;toast('☀️ 잘 잤어요! 아침이 됐어요')},2000);
 }
+// ---------- 낚시 ----------
+let fish=null;
+const bobGeo=new THREE.SphereGeometry(.09,10,8),bobMat=new THREE.MeshStandardMaterial({color:0xe53935,emissive:0x601010});
+const lineMat=new THREE.LineBasicMaterial({color:0xffffff,transparent:true,opacity:.7});
+const isWaterK=k=>k==='water'||k==='pond';
+function aimWater(){ray.setFromCamera(CENTER,camera);plane.constant=-.1;if(!ray.ray.intersectPlane(plane,hit))return null;const d=hit.distanceTo(camera.position);if(d>15||d<1.2)return null;
+  if(!isWaterK(kindAt(tileOf(hit.x),tileOf(hit.z))))return null;return hit.clone()}
+function pickFish(luck){const ws=FISH.map(f=>f.junk?f.w/(1+luck):f.w*Math.pow(1+luck*.25,f.rank));let r=Math.random()*ws.reduce((a,b)=>a+b,0);for(let i=0;i<FISH.length;i++){r-=ws[i];if(r<=0)return FISH[i]}return FISH[0]}
+function castRod(){const d=itemDef(heldK());if(isBroken(held())){toast('🎣 낚싯대가 부서졌어요. ⚒️ 대장간에서 고쳐 주세요');return true}
+  const p=aimWater();if(!p){toast('🎣 강물을 보고 던져 주세요');return true}
+  const f=pickFish(d.luck),wait=(2+Math.random()*4+f.rank*.7)/(1+d.luck*.2);
+  const bob=new THREE.Mesh(bobGeo,bobMat);bob.position.copy(p);bob.position.y=.14;scene.add(bob);
+  const lg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);const line=new THREE.Line(lg,lineMat);line.frustumCulled=false;scene.add(line);
+  fish={phase:'wait',p,f,t:performance.now()+wait*1000,bob,line,k:heldK(),slot:sel};beep(600,300,.15,'sine',.06);chipBurst(p,0x9fd3e6,4);return true}
+function endFish(){if(!fish)return;scene.remove(fish.bob);scene.remove(fish.line);fish.line.geometry.dispose();fish=null}
+function reelIn(){if(!fish)return;const f=fish.f;
+  if(fish.phase==='bite'){endFish();wearHeld(1);giveMe(f.k,1,true);chipBurst(camera.position.clone().add(new THREE.Vector3(0,-.5,0)),0x9fd3e6,6);
+    if(f.junk)toast('👢 낡은 장화가 걸렸어요… (1원)');else{const st=f.rank>=6?'🌟🌟🌟':f.rank>=4?'🌟🌟':f.rank>=2?'🌟':'';toast(`🎣 ${f.ic} ${f.n}을(를) 낚았어요! ${st} (팔면 ${won(f.sell)})`);if(f.rank>=6&&code)pub(TP+code+'/all',{t:'chat',id:MYID,n:me.name,c:me.color,text:`🎣 ${f.n}을(를) 낚았어요!`})}
+    ding(Math.min(4,f.rank))}
+  else{endFish();toast('🎣 너무 일찍 당겼어요');beep(300,200,.12,'sine',.05)}}
+function updFish(){if(!fish)return;const now=performance.now();
+  if(heldK()!==fish.k||sel!==fish.slot||winKind||dead||Math.hypot(fish.p.x-me.x,fish.p.z-me.z)>17){endFish();return}
+  const b=fish.bob;b.position.y=.14+Math.sin(now/300)*.025;
+  if(fish.phase==='wait'&&now>=fish.t){fish.phase='bite';fish.until=now+fish.f.win*1000;beep(900,700,.08,'square',.07);beep(900,700,.08,'square',.07,.12);chipBurst(fish.p,0xcfe8f0,8)}
+  if(fish.phase==='bite'){b.position.y=.02+Math.sin(now/45)*.05;if(now>fish.until){fish.phase='wait';fish.f=pickFish(itemDef(fish.k).luck);fish.t=now+(2+Math.random()*4+fish.f.rank*.7)*1000;toast('🐟 물고기가 도망갔어요…')}}
+  const a=camera.localToWorld(tmpV.set(.3,-.05,-1.4)).clone();const pa=fish.line.geometry.attributes.position;pa.setXYZ(0,a.x,a.y,a.z);pa.setXYZ(1,b.position.x,b.position.y+.08,b.position.z);pa.needsUpdate=true}
 function useAction(){
   if(!W||dead)return;
+  if(fish){reelIn();return}
   if(toggleDoor())return;
   const u=aimUse();if(u){openWin(u);return}
   const bid=aimTake();if(bid&&W.items[bid]&&W.items[bid][0]==='bed'&&(sunS()<0||!toolK)){sleepNow();return}
+  if(itemDef(heldK())?.rod!=null){castRod();return}
   if(eat())return;
   if(toolK){lastPaint='';doPlace(false);return}
 }
@@ -1118,7 +1165,7 @@ function updateGhost(){
 }
 
 // ---------- 창: 가방 · 상점 · 팔기 · 건축 사무소 ----------
-const STORE_TABS=[['🔨 도구',['pk0','pk1','pk2','pk3','pk4','sw0','sw1','sw2','sw3','sw4']],['🍞 음식',['apple','bread']],['🌳 길·자연',CAT.filter(c=>c.c==='길·자연').map(c=>c.k)],['💡 꾸미기',CAT.filter(c=>c.c==='꾸미기').map(c=>c.k)],['🛋️ 가구',CAT.filter(c=>c.c==='가구').map(c=>c.k)],['🍳 주방',CAT.filter(c=>c.c==='주방').map(c=>c.k)],['🛁 욕실',CAT.filter(c=>c.c==='욕실').map(c=>c.k)],['🟫 타일',CAT.filter(c=>c.c==='타일').map(c=>c.k)],['💰 팔기',null]];
+const STORE_TABS=[['🔨 도구',['pk0','pk1','pk2','pk3','pk4','sw0','sw1','sw2','sw3','sw4','rod0','rod1','rod2']],['🍞 음식',['apple','bread']],['🌳 길·자연',CAT.filter(c=>c.c==='길·자연').map(c=>c.k)],['💡 꾸미기',CAT.filter(c=>c.c==='꾸미기').map(c=>c.k)],['🛋️ 가구',CAT.filter(c=>c.c==='가구').map(c=>c.k)],['🍳 주방',CAT.filter(c=>c.c==='주방').map(c=>c.k)],['🛁 욕실',CAT.filter(c=>c.c==='욕실').map(c=>c.k)],['🟫 타일',CAT.filter(c=>c.c==='타일').map(c=>c.k)],['💰 팔기',null]];
 const STORE_K=new Set(STORE_TABS.flatMap(t=>t[1]||[]));
 let shopTab=0;
 function openWin(kind){
@@ -1130,11 +1177,11 @@ function openWin(kind){
 function closeWin(){if(!winKind)return;winKind=null;cursor=-1;$('invwin').classList.add('hide');$('shopwin').classList.add('hide');showLockHint();if(!lockFailed)lockMouse()}
 document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',closeWin));
 function itemInfo(k){const d=itemDef(k),c=CK[k];
-  if(d.pick!=null)return`${ORES[d.pick].n}까지 캐요 · 더 빨리 캐요 · 내구도 ${d.dur}`;if(d.sword!=null)return`공격력 ${d.dmg} · 내구도 ${d.dur}`;if(d.food)return`먹으면 ❤ +${d.food/2}`;
+  if(d.pick!=null)return`${ORES[d.pick].n}까지 캐요 · 더 빨리 캐요 · 내구도 ${d.dur}`;if(d.sword!=null)return`공격력 ${d.dmg} · 내구도 ${d.dur}`;if(d.rod!=null)return`강가에서 낚시 · 귀한 물고기 확률 ${['보통','높음','아주 높음'][d.rod]} · 내구도 ${d.dur}`;if(d.food)return`먹으면 ❤ +${d.food/2}`;
   if(c&&c.fine)return c.tile?'바닥 타일 · 1m 칸':`가구 · ${c.w}×${c.d}m`;if(c)return`${c.w}×${c.d}칸`;return''}
 // 대장간: 수리값은 닳은 만큼, 강화값은 다음 도구 값에서 지금 도구 값의 절반을 뺀 만큼
 const repairCost=(k,u)=>{const d=itemDef(k);if(!d||!d.dur)return 0;const left=u??d.dur;if(left>=d.dur)return 0;return Math.max(10,Math.ceil((d.dur-left)/d.dur*Math.max(d.price,100)*.4))};
-const nextTool=k=>{const d=itemDef(k);if(!d)return null;if(d.pick!=null)return ITEMS['pk'+(d.pick+1)]?'pk'+(d.pick+1):null;if(d.sword!=null)return ITEMS['sw'+(d.sword+1)]?'sw'+(d.sword+1):null;return null};
+const nextTool=k=>{const d=itemDef(k);if(!d)return null;if(d.pick!=null)return ITEMS['pk'+(d.pick+1)]?'pk'+(d.pick+1):null;if(d.sword!=null)return ITEMS['sw'+(d.sword+1)]?'sw'+(d.sword+1):null;if(d.rod!=null)return ITEMS['rod'+(d.rod+1)]?'rod'+(d.rod+1):null;return null};
 const upCost=k=>{const n=nextTool(k);return n?Math.max(0,ITEMS[n].price-Math.floor(itemDef(k).price/2)):0};
 function renderSmith(){
   $('shoptitle').textContent='⚒️ 대장간';$('shoptabs').innerHTML='';
@@ -1447,7 +1494,12 @@ function act(id,a,v){
   }
 }
 // 집을 넓힐 자리: 새로 늘어나는 칸에 다른 건물·물건이 없어야 해요
-function ensureTown(){const ops=[];
+function ensureRiver(){if(W.river)return;W.river=1;const NAT=new Set(['pine','tree','bush','flower']),del=new Set();
+  for(let z=0;z<N;z++)for(let x=N-3;x<N;x++){const id=occ[z*N+x];if(id&&W.items[id]&&NAT.has(W.items[id][0]))del.add(String(id))}
+  if(del.size)commit([...del].map(id=>({o:'del',id})));const ops=[];
+  for(let z=0;z<N;z++)for(let x=N-3;x<N;x++){const k=x===N-3?'plaza':'water';if(canPlace(k,x,z,0))ops.push({o:'add',id:String(W.nid++),it:[k,x,z,0,W.host]})}
+  if(ops.length)commit(ops,'🌊 마을 동쪽에 강이 생겼어요. 낚싯대를 들고 가 보세요');saveSoon()}
+function ensureTown(){ensureRiver();const ops=[];
   for(const [k,cx,cz] of [['shop',20,20],['builder',16,20],['smith',12,20]]){if(Object.values(W.items).some(i=>i[0]===k))continue;let ok=null;
     for(let d=0;d<=14&&!ok;d++)for(let dx=-d;dx<=d&&!ok;dx++)for(let dz=-d;dz<=d&&!ok;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==d)continue;if(canPlace(k,cx+dx,cz+dz,0)&&!(Math.abs(cx+dx+1-tileOf(me.x))<3&&Math.abs(cz+dz+1-tileOf(me.z))<3))ok=[cx+dx,cz+dz]}
     if(ok)commit([{o:'add',id:String(W.nid++),it:[k,ok[0],ok[1],0,W.host]}],k==='smith'?'⚒️ 마을에 대장간이 생겼어요':null)}}
@@ -1648,6 +1700,9 @@ function frame(){
         showAim.last=u?(u==='shop'?'🛒 오른쪽 클릭(F): 상점':u==='builder'?'📜 오른쪽 클릭(F): 건물 의뢰':u==='smith'?'⚒️ 오른쪽 클릭(F): 도구 수리·강화':'💰 오른쪽 클릭(F): 팔기'):dr&&dr.object.userData.door?'🚪 오른쪽 클릭(F): 문 열기·닫기':null;
         if(!showAim.last&&!toolK&&!winKind&&frameN%6===0){const tid=aimTake();if(tid){const c=CK[W.items[tid][0]];showAim.last=`${c.ic} ${c.n} · 왼쪽 꾹: 가방에 넣기${W.items[tid][0]==='bed'?' · 오른쪽 클릭: 자기':''}`}}}
       if(!aimText&&!mining&&!taking)aimText=showAim.last||null}
+    if(fish)aimText=fish.phase==='bite'?'❗ 입질! 지금 오른쪽 클릭(F)!':'🎣 기다리는 중… 찌가 쑥 들어가면 오른쪽 클릭';
+    else if(hd&&hd.rod!=null&&!winKind&&frameN%4===0)showAim.rod=aimWater()?'🎣 오른쪽 클릭(F): 낚싯대 던지기':'🎣 강가로 가서 물을 보고 던져요';
+    if(!fish&&hd&&hd.rod!=null&&!aimText)aimText=showAim.rod;
     showAim(aimText,aimProg,aimBad);
     if(!swingNow)handSw=0;
     // 손 움직임
@@ -1658,7 +1713,7 @@ function frame(){
     for(const q in rockObjs)for(const m of rockObjs[q])if(m&&m.scale.x<1)m.scale.lerp(ONE,.2);
     updateRoomLight();
     for(const id in objs){const d=objs[id].userData.inner&&objs[id].userData.inner.userData.door;if(!d)continue;const tg=doorOpen[id]?1.5:0;if(Math.abs(d.rotation.y-tg)>.002)d.rotation.y+=(tg-d.rotation.y)*Math.min(1,dt*10)}
-    updChips(dt);updDrops(dt);frameN++;
+    updChips(dt);updDrops(dt);updFish();frameN++;
     // 오른쪽 누른 채 길·타일 훑어 놓기 (1칸짜리만)
     if(rmb&&toolK&&!winKind&&CK[toolK].w===1&&CK[toolK].d===1)doPlace(true);
     // 내 위치 알리기
@@ -1682,7 +1737,7 @@ function frame(){
   renderer.render(scene,camera);
 }
 frame();
-window.__um={get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
+window.__um={get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
 </script>
 </body>
 </html>
