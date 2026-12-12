@@ -201,7 +201,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='23';
+const VER='24';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -1505,7 +1505,9 @@ function monTick(){
   for(const id in msim){const m=msim[id],D=MONS[m.t];m.cd-=.1;
     if(m.kx||m.kz){tryMove(m,m.kx*.35,m.kz*.35);m.kx*=.55;m.kz*=.55;if(Math.abs(m.kx)+Math.abs(m.kz)<.05)m.kx=m.kz=0;continue}
     if(D.animal){   // 맞으면 반대쪽으로 달아나고, 아니면 느릿느릿 풀을 뜯으며 돌아다녀요
-      if(m.flee>now){const dx=m.x-m.fx,dz=m.z-m.fz,l=Math.hypot(dx,dz)||1;const s=D.sp*.2;if(!tryMove(m,dx/l*s,dz/l*s)){m.fx=m.x+(Math.random()-.5)*4;m.fz=m.z+(Math.random()-.5)*4}m.ry=Math.atan2(dx,dz)}
+      if(m.flee>now){const q=m.fid&&ps.find(p=>p.id===m.fid);if(q&&!m.stuck){m.fx=q.x;m.fz=q.z}   // 쫓아오는 사람 반대쪽으로 달려요
+        let dx=m.x-m.fx,dz=m.z-m.fz;const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;const w=Math.sin(now/260+m.x)*.35;const ex=dx+dz*w,ez=dz-dx*w;   // 살짝 지그재그
+        const s=D.sp*.35;if(tryMove(m,ex*s,ez*s)){m.stuck=0;m.ry=Math.atan2(ex,ez)}else{m.stuck=1;const a=Math.random()*Math.PI*2;m.fx=m.x-Math.sin(a)*3;m.fz=m.z-Math.cos(a)*3;setTimeout(()=>m.stuck=0,600)}}
       else{if(!m.wt||m.wt<now){m.wa=Math.random()*Math.PI*2;m.idle=Math.random()<.5;m.wt=now+2000+Math.random()*4000}if(!m.idle){if(tryMove(m,Math.sin(m.wa)*D.sp*.03,Math.cos(m.wa)*D.sp*.03))m.ry=m.wa;else m.wt=0}}
       continue}
     let best=null,bd=Infinity;for(const p of ps){if(p.y>1.6)continue;const d=Math.hypot(p.x-m.x,p.z-m.z);const lim=p.id===m.tg?LOSE_R:SEE_R;if(d<lim&&d<bd){bd=d;best=p}}
@@ -1594,7 +1596,8 @@ function act(id,a,v){
     spawnDrop(k,n,clamp(+v.x||0,-HALF+1,HALF-1),clamp((+v.y||0)+1,0,10),clamp(+v.z||0,-HALF+1,HALF-1),v.u>=0?v.u|0:undefined);
   }else if(a==='hit'){
     const m=msim[v.mid];if(!m)return;m.hp-=clamp(+v.dmg||1,1,12);
-    if(pos){const dx=m.x-pos.x,dz=m.z-pos.z,l=Math.hypot(dx,dz)||1;m.kx=dx/l;m.kz=dz/l;if(MONS[m.t].animal){m.flee=Date.now()+5000;m.fx=pos.x;m.fz=pos.z}}
+    if(pos){const dx=m.x-pos.x,dz=m.z-pos.z,l=Math.hypot(dx,dz)||1;m.kx=dx/l;m.kz=dz/l;if(MONS[m.t].animal){const t=Date.now();m.flee=t+6000;m.fid=id;m.fx=pos.x;m.fz=pos.z;m.kx*=.4;m.kz*=.4;
+      for(const o of Object.values(msim))if(o!==m&&MONS[o.t].animal&&Math.hypot(o.x-m.x,o.z-m.z)<7&&!(o.flee>t)){o.flee=t+3000+Math.random()*1500;o.fid=id;o.fx=pos.x;o.fz=pos.z}}}
     if(m.hp<=0){delete msim[v.mid];const D=MONS[m.t];
       if(D.animal){const n=D.mn[0]+Math.floor(Math.random()*(D.mn[1]-D.mn[0]+1));spawnDrop(D.meat,n,m.x,.8,m.z);const msg=`${D.n}을(를) 잡았어요! ${ITEMS[D.meat].ic}`;if(id===MYID)toast(msg);else pub(TP+code+'/c/'+id,{t:'no',msg})}
       else{const r=Math.random(),n=r<.35?0:r<.85?1:2;if(n)spawnDrop(D.drop,n,m.x,1,m.z);if(Math.random()<.1)spawnDrop('o2',1,m.x,1.2,m.z);
