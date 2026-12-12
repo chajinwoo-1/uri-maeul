@@ -152,7 +152,6 @@ input:focus{border-color:#3d8b4f}
 <div id="game" class="hide">
   <div id="hud" class="panel">
     <div id="money">0원</div>
-    <div id="inc">내 건물 수입 분당 +0원</div>
     <div id="roominfo">마을 코드 <b id="rcode"></b><button id="copy">초대 링크 복사</button></div>
     <div id="plist"></div>
   </div>
@@ -174,7 +173,7 @@ input:focus{border-color:#3d8b4f}
     <div><b>오른쪽 클릭 (F)</b>문 · 상점 · 먹기 · 손에 든 물건 놓기</div>
     <div><b>R</b>놓을 물건 방향 돌리기</div>
     <div><b>Enter</b>채팅</div>
-    <div class="small" style="margin-top:6px">돈은 사람마다 따로예요. 물건은 🏪 상점에서 사고, 건물은 🏗️ 건축 사무소에 의뢰해요 (의뢰서를 들고 원하는 곳에 오른쪽 클릭하면 공사가 시작돼요). 내 건물은 5초마다 나에게 수입을 줘요. 밤이 되면 몬스터가 나와요. 건물 안에서는 생기지 않아요.</div>
+    <div class="small" style="margin-top:6px">돈은 사람마다 따로예요. 물건은 🏪 상점에서 사고, 건물은 🏗️ 건축 사무소에 의뢰해요 (의뢰서를 들고 원하는 곳에 오른쪽 클릭하면 공사가 시작돼요). 돈은 광석이나 몬스터가 떨어뜨린 걸 팔아서 벌어요. 밤이 되면 몬스터가 나와요. 건물 안에서는 생기지 않아요.</div>
   </div>
   <div id="cross"></div>
   <div id="lockhint">화면을 클릭하면 마우스로 둘러볼 수 있어요<br><span class="small" style="color:#cfd8df">Esc 또는 B 를 누르면 마우스가 다시 나와요</span></div>
@@ -195,7 +194,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='9';
+const VER='10';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -1089,7 +1088,7 @@ function myBuildings(){return Object.entries(W.items).filter(([id,it])=>isBld(CK
 function dirTo(x,z){const dx=x-me.x,dz=z-me.z,d=Math.hypot(dx,dz);const a=['북','북동','동','남동','남','남서','서','북서'][Math.round((Math.atan2(dx,-dz)/(Math.PI/4)+8))%8];return`${Math.round(d)}m ${a}쪽`}
 function renderBuilder(){
   $('shoptitle').textContent='🏗️ 건축 사무소';$('shoptabs').innerHTML='';
-  const rows=CAT.filter(isBld).map(c=>`<div class="row"><span class="ic">${c.ic}</span><span class="nm">${esc(c.n)}<small>${c.w}×${c.d}칸${c.inc?` · 내 수입 분당 +${won(c.inc*60000/TICK)}`:''}${c.enter?' · 들어갈 수 있어요':''} · 공사 ${buildSecs(c.k)}초</small></span><span class="pr">${won(c.p)}</span><button class="main" data-order="${c.k}" ${myMoney()<c.p?'disabled':''}>의뢰하기</button></div>`).join('');
+  const rows=CAT.filter(isBld).map(c=>`<div class="row"><span class="ic">${c.ic}</span><span class="nm">${esc(c.n)}<small>${c.w}×${c.d}칸${c.enter?' · 들어갈 수 있어요':''} · 공사 ${buildSecs(c.k)}초</small></span><span class="pr">${won(c.p)}</span><button class="main" data-order="${c.k}" ${myMoney()<c.p?'disabled':''}>의뢰하기</button></div>`).join('');
   const mine=myBuildings().map(([id,it])=>{const c=CK[it[0]],g=objs[id];return`<div class="row"><span class="ic">${c.ic}</span><span class="nm">${esc(c.n)}<small>${g?dirTo(g.position.x,g.position.z):''}${isDone(it)?'':' · 공사 중'}</small></span><span class="pr">+${won(Math.floor(c.p/2))}</span><button class="red" data-demo="${id}">철거</button></div>`}).join('');
   $('shoplist').innerHTML='<h4>새 건물 의뢰 (값을 내면 의뢰서를 받아요. 의뢰서를 들고 원하는 곳에 오른쪽 클릭)</h4>'+rows+'<h4>내 건물</h4>'+(mine||'<div class="empty">아직 내 건물이 없어요</div>');
 }
@@ -1103,7 +1102,7 @@ $('shoplist').addEventListener('click',e=>{const b=e.target.closest('button');if
 });
 
 function hud(){
-  if(!W)return;$('money').textContent='🪙 '+won(myMoney());$('inc').textContent='내 건물 수입 분당 +'+won(incomeOf(me.name)*60000/TICK);
+  if(!W)return;$('money').textContent='🪙 '+won(myMoney());
   const ps=[{name:me.name+' (나)',color:me.color,hp:me.hp},...Object.values(others)];
   $('plist').innerHTML=ps.map(p=>`<div><i style="background:${esc(p.color)}"></i>${esc(p.name)}<span class="hp">❤${Math.ceil((p.hp??MAXHP)/2)}</span></div>`).join('');
   if(winKind&&winKind!=='inv')renderShop();if(winKind==='inv')$('invmoney').textContent='🪙 '+won(myMoney());
@@ -1237,7 +1236,7 @@ function hostStart(c,world){
   const ok=netStart([TP+c+'/h',TP+c+'/all'],(t,d)=>{if(t.endsWith('/all'))onAll(d);else onHostMsg(d)});
   enterGame();
   if(!ok)bar('온라인 연결 도구를 불러오지 못했어요. 지금은 혼자만 할 수 있어요');
-  timers.push(setInterval(()=>{let ch=false;for(const id in W.items){const it=W.items[id],inc=CK[it[0]]?.inc;if(inc&&it[4]&&isDone(it)){pl(it[4]).m+=inc;ch=true}}if(ch){hud();saveSoon()}pub(TP+code+'/w',{t:'money',pl:W.pl})},TICK));
+  timers.push(setInterval(()=>pub(TP+code+'/w',{t:'money',pl:W.pl}),TICK));   // 건물 수입은 없어요. 돈 현황만 가끔 다시 알려요
   timers.push(setInterval(respawnTick,1000));
   timers.push(setInterval(monTick,100));
   saveNow();
