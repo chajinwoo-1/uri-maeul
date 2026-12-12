@@ -201,7 +201,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='25';
+const VER='26';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -331,7 +331,7 @@ const SWORDS=[
 // 몬스터 (밤에만 나와요)
 const MONS=[
   {n:'좀비',hp:26,sp:2.3,dmg:3,drop:'flesh'},
-  {n:'거미',hp:18,sp:3.7,dmg:2,drop:'string'},
+  {n:'거미',hp:18,sp:3.7,dmg:2,r:.45,drop:'string'},
   {n:'해골',hp:21,sp:2.7,dmg:4,drop:'bone'},
   // 동물: 공격하지 않고, 맞으면 도망가요. 잡으면 고기가 나와요
   {n:'돼지',hp:22,sp:1.6,animal:1,meat:'pork',mn:[1,3]},
@@ -1361,7 +1361,7 @@ function monModel(t){
   if(MONS[t].animal)aniModel(g,t);
   else if(t===1){const b=MT('noise',0x2a2a2a);bx(g,.9,.45,1.1,b,0,.25,-.15);bx(g,.62,.42,.5,b,0,.27,.55);bx(g,.12,.1,.04,0xff2020,-.15,.45,.81,false);bx(g,.12,.1,.04,0xff2020,.15,.45,.81,false);
     const legs=[];for(let i=0;i<4;i++)for(const s of[-1,1]){const p=new THREE.Group();p.position.set(s*.42,.45,.4-i*.3);bx(p,1,.08,.08,b,s*.5,-.04,0);p.rotation.z=s*-.55;g.add(p);legs.push(p)}
-    g.userData={legs,ph:0,top:1.1};
+    g.userData={legs,ph:0,top:1.1};g.scale.setScalar(.85);
   }else{const skin=t===0?0x5d9b4a:0xe6e2d4,shirt=t===0?0x2f8f9a:0xd0ccbe,pants=t===0?0x3a3f8a:0xbcb8aa,lt=t===2?.12:.22;
     const leg=x=>{const p=new THREE.Group();p.position.set(x,.62,0);bx(p,lt,.62,lt,pants,0,-.62,0);g.add(p);return p};
     const arm=x=>{const p=new THREE.Group();p.position.set(x,1.25,0);bx(p,lt*.8,.6,lt*.8,t===0?shirt:skin,0,-.6,0);bx(p,lt*.78,.14,lt*.78,skin,0,-.72,0);g.add(p);return p};
@@ -1479,13 +1479,15 @@ function respawnTick(){
   if(ops.length)commit(ops);
 }
 function players(){const a=[{id:MYID,x:me.x,z:me.z,y:me.y,hp:me.hp}];for(const id in others){const o=others[id];a.push({id,x:o.tx??o.x,z:o.tz??o.z,y:o.ty||0,hp:o.hp??MAXHP})}return a.filter(p=>p.hp>0)}
-const monBlocked=(x,z)=>Math.abs(x)>HALF-1||Math.abs(z)>HALF-1||blockedAt(x,z,0,.33);
+const monBlocked=(x,z,r=.33)=>Math.abs(x)>HALF-1||Math.abs(z)>HALF-1||blockedAt(x,z,0,r);
+// 몬스터와 사람 사이에 벽·닫힌 문이 있으면 못 보고, 못 때려요
+function seeLine(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/.06);for(let i=1;i<n;i++){const t=i/n;if(solidAt(ax+(bx-ax)*t,az+(bz-az)*t,.3))return false}return true}
 function spawnOk(x,z){if(Math.abs(x)>HALF-3||Math.abs(z)>HALF-3||itemAt(x,z)||monBlocked(x,z))return false;
   for(let i=0;i<8;i++){const a=i*Math.PI/4;for(const r of [.9,1.6]){const px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(monBlocked(px,pz))return false;const id=itemAt(px,pz);if(id&&isBld(CK[W.items[id][0]]))return false}}return true}
 // 어쩌다 벽·나무 속에 끼면 가까운 빈 곳으로 옮겨 줘요
 function unstick(m){if(!monBlocked(m.x,m.z))return true;for(const r of [.5,1,1.5,2.2,3,4])for(let i=0;i<12;i++){const a=i*Math.PI/6,x=m.x+Math.cos(a)*r,z=m.z+Math.sin(a)*r;if(!monBlocked(x,z)){m.x=x;m.z=z;m.kx=m.kz=0;return true}}return false}
-function tryMove(m,dx,dz){let moved=false;const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.06));
-  for(let i=0;i<n;i++){if(!monBlocked(m.x+dx/n,m.z)){m.x+=dx/n;moved=true}if(!monBlocked(m.x,m.z+dz/n)){m.z+=dz/n;moved=true}}return moved}
+function tryMove(m,dx,dz){let moved=false;const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.06)),R=MONS[m.t].r||.33;
+  for(let i=0;i<n;i++){if(!monBlocked(m.x+dx/n,m.z,R)){m.x+=dx/n;moved=true}if(!monBlocked(m.x,m.z+dz/n,R)){m.z+=dz/n;moved=true}}return moved}
 function monTick(){
   if(!W)return;const now=Date.now(),ps=players();let ch=false;
   const nMon=Object.values(msim).filter(m=>!MONS[m.t].animal).length,nAni=Object.keys(msim).length-nMon;
@@ -1513,7 +1515,7 @@ function monTick(){
         const s=D.sp*.35;if(tryMove(m,ex*s,ez*s)){m.stuck=0;m.ry=Math.atan2(ex,ez)}else{m.stuck=1;const a=Math.random()*Math.PI*2;m.fx=m.x-Math.sin(a)*3;m.fz=m.z-Math.cos(a)*3;setTimeout(()=>m.stuck=0,600)}}
       else{if(!m.wt||m.wt<now){m.wa=Math.random()*Math.PI*2;m.idle=Math.random()<.5;m.wt=now+2000+Math.random()*4000}if(!m.idle){if(tryMove(m,Math.sin(m.wa)*D.sp*.03,Math.cos(m.wa)*D.sp*.03))m.ry=m.wa;else m.wt=0}}
       continue}
-    let best=null,bd=Infinity;for(const p of ps){if(p.y>1.6)continue;const d=Math.hypot(p.x-m.x,p.z-m.z);const lim=p.id===m.tg?LOSE_R:SEE_R;if(d<lim&&d<bd){bd=d;best=p}}
+    let best=null,bd=Infinity;for(const p of ps){if(p.y>1.6)continue;const d=Math.hypot(p.x-m.x,p.z-m.z);const lim=p.id===m.tg?LOSE_R:SEE_R;if(d<lim&&d<bd&&seeLine(m.x,m.z,p.x,p.z)){bd=d;best=p}}
     if(best&&best.id!==m.tg){m.tg=best.id;m.alert=now}if(!best)m.tg=null;
     if(best){const dx=best.x-m.x,dz=best.z-m.z;m.ry=Math.atan2(dx,dz);
       if(bd>1.05){const s=D.sp*.1;if(!tryMove(m,dx/bd*s,dz/bd*s)){const side=(id.charCodeAt(1)%2?1:-1);tryMove(m,-dz/bd*s*side,dx/bd*s*side)}}
