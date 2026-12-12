@@ -201,7 +201,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='22';
+const VER='23';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -395,7 +395,8 @@ function itemDef(k){
   const c=CK[k];if(c&&!isBld(c))return ITEMS[k]={n:c.n,ic:c.ic,stack:c.fine&&!c.tile?16:64,place:k,price:c.p,col:c.col||0xb08a55};
   return null;
 }
-const sellOf=k=>{const d=itemDef(k);if(!d||d.permit)return 0;return d.sell!=null?d.sell:Math.floor((d.price||0)/2)};
+const sellOf=k=>{const d=itemDef(k);if(!d||d.permit||d.dur)return 0;   // 도구(곡괭이·검·도끼·낚싯대)는 못 팔아요
+  return d.sell!=null?d.sell:Math.floor((d.price||0)/2)};
 const isHome=k=>/^home[1-7]$/.test(k);
 const buildSecs=k=>isHome(k)?8:clamp(Math.round(CK[k].p/300),8,45);
 
