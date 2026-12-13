@@ -250,7 +250,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='38';
+const VER='39';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -899,6 +899,7 @@ function applyOps(ops){
   for(const op of ops){
     if(op.o==='rock'){const s=W.rocks[op.q];if(typeof s==='string'&&op.s>=0&&op.s<s.length){W.rocks[op.q]=setCh(s,op.s,op.v?'1':'0');syncRocks(op.q)}continue}
     if(op.o==='time'){W.toff=+op.v||0;continue}
+    if(op.o==='sleep'){sleepSt=op.v||null;sleepTxt();continue}
     if(op.o==='crop'){W.crops=W.crops||{};if(op.v)W.crops[op.id]=op.v;else delete W.crops[op.id];drawCrop(op.id);continue}
     if(op.o==='chest'){W.chests=W.chests||{};if(op.v&&op.v.length)W.chests[op.id]=op.v;else delete W.chests[op.id];if(winKind==='chest'&&openChestId===op.id)renderShop();continue}
     if(op.o==='qn'){W.qn=op.v||{};syncQNpcs();continue}
@@ -1318,10 +1319,22 @@ if(TOUCH){document.body.classList.add('touch');lockFailed=true;
   $('hotbar').addEventListener('touchstart',e=>{const sl=e.target.closest('.slot');if(sl){e.preventDefault();setSel(+sl.dataset.i)}},{passive:false});
 }
 // 오른쪽 클릭: 문 > 상점·사무소·판매대 > 먹기 > 손에 든 물건 놓기
+let sleeping=false,sleepSt=null;const sleepers={};   // sleepers: 방장만 써요 (id -> 이름)
+function sleepOv(){let ov=$('sleepov2');if(!ov){ov=document.createElement('div');ov.id='sleepov2';ov.style.cssText='position:fixed;inset:0;background:rgba(5,8,20,.88);color:#fff;display:none;flex-direction:column;gap:14px;align-items:center;justify-content:center;font:bold 26px Malgun Gothic,sans-serif;z-index:40;text-align:center';
+    ov.innerHTML='<div style="font-size:46px">💤</div><div>쿨쿨… 잠들었어요</div><div id="sleepcnt" style="font-size:17px;font-weight:600;opacity:.85"></div><button id="wakebtn" style="font-size:16px;padding:8px 18px;border-radius:10px;border:0;background:#ffd84a;color:#1d2a35;cursor:pointer">일어나기</button>';
+    document.body.appendChild(ov);ov.querySelector('#wakebtn').addEventListener('click',()=>wakeUp(true))}return ov}
+function sleepTxt(){const c=$('sleepcnt');if(!c)return;c.textContent=sleepSt&&sleepSt.tot>1?`모두 잠들어야 아침이 와요 · ${sleepSt.n}/${sleepSt.tot}명 잠듦${sleepSt.w&&sleepSt.w.length?` (아직: ${sleepSt.w.join(', ')})`:''}`:'곧 아침이 와요…'}
+function wakeUp(manual){if(!sleeping)return;sleeping=false;sleepOv().style.display='none';if(manual){send('wake',{});toast('🛏️ 침대에서 일어났어요')}
+  else{me.hp=MAXHP;food=Math.max(0,food-4);renderHearts();renderHunger();saveInv();toast('☀️ 잘 잤어요! 아침이 됐어요')}}
+// 방장: 지금 들어와 있는 사람이 모두 자면 아침으로
+function sleepCheck(who){const on=[MYID,...Object.keys(others)];for(const k in sleepers)if(!on.includes(k))delete sleepers[k];
+  const n=Object.keys(sleepers).length,tot=on.length;if(!n){commit([{o:'sleep',v:{n:0,tot}}]);return}
+  if(n>=tot&&sunS()<0){W.toff=((W.toff||0)+((1.03-dayPh())%1)*DAY)%DAY;for(const m in msim)if(!MONS[msim[m].t].animal)delete msim[m];for(const k in sleepers)delete sleepers[k];
+    commit([{o:'time',v:W.toff},{o:'sleep',v:{n:0,tot}}],tot>1?'💤 모두 잠들어서 아침이 됐어요 ☀️':`${who||'누군가'} 님이 잠을 자서 아침이 됐어요 ☀️`);return}
+  const w=on.filter(k=>!sleepers[k]).map(k=>k===MYID?me.name:(others[k]&&others[k].name)||'?');commit([{o:'sleep',v:{n,tot,w}}],who?`💤 ${who} 님이 잠들었어요 (${n}/${tot}명) · 모두 자야 아침이 와요`:null)}
 function sleepNow(){
   if(sunS()>=0){toast('🛏️ 아직 낮이에요. 해가 진 뒤에 잘 수 있어요');return}
-  let ov=$('sleepov');if(!ov){ov=document.createElement('div');ov.id='sleepov';ov.style.cssText='position:fixed;inset:0;background:#000;color:#fff;display:flex;align-items:center;justify-content:center;font:bold 34px Malgun Gothic,sans-serif;opacity:0;transition:opacity .6s;pointer-events:none;z-index:40';ov.textContent='💤 쿨쿨…';document.body.appendChild(ov)}
-  ov.style.opacity=1;setTimeout(()=>{send('sleep',{});me.hp=MAXHP;food=Math.max(0,food-4);renderHearts();renderHunger();saveInv()},700);setTimeout(()=>{ov.style.opacity=0;toast('☀️ 잘 잤어요! 아침이 됐어요')},2000);
+  if(sleeping)return;sleeping=true;const ov=sleepOv();ov.style.display='flex';sleepTxt();keys.clear();lmb=rmb=false;send('sleep',{});
 }
 // ---------- 낚시 ----------
 let fish=null;
@@ -1795,7 +1808,7 @@ function onAll(d){
   else if(d.t==='leave'){dropOther(id)}
   else if(d.t==='door'){doorOpen[String(d.b)]=!!d.o}
 }
-function dropOther(id){const o=others[id];if(!o)return;scene.remove(o.av);delete others[id];logMsg(`${esc(o.name)} 님이 나갔어요`,true);hud()}
+function dropOther(id){const o=others[id];if(!o)return;if(isHost&&sleepers[id]){delete sleepers[id];setTimeout(()=>sleepCheck(null),50)}scene.remove(o.av);delete others[id];logMsg(`${esc(o.name)} 님이 나갔어요`,true);hud()}
 
 // 방장: 마을 상태를 갖고 있고, 짓기·캐기·사고팔기·몬스터를 판정합니다
 const minedAt={};   // 방장만: q -> {블록번호: 캔 시각}
@@ -1959,9 +1972,9 @@ function act(id,a,v){
     const iid=String(v.id),it=W.items[iid];if(!it||!isHome(it[0]))return;if(it[4]!==name){no('내 집만 넓힐 수 있어요');return}
     const lv=CK[it[0]].lv,nk='home'+(lv+1),nc=CK[nk];if(!nc){no('이미 가장 넓은 집이에요');return}if(!isDone(it)){no('공사가 끝난 뒤에 넓힐 수 있어요');return}
     if(P.m<nc.p){no('돈이 모자라요');return}if(!matsOk(v.mat,matOf(nk))){no('재료(원목·돌)가 모자라요');return}
-    if(!canGrow(iid,nk)){no('집 옆에 자리가 없어요. 오른쪽·아래쪽 주변을 비우거나 집을 옮겨 주세요');return}
-    P.m-=nc.p;commit([{o:'del',id:iid},{o:'add',id:iid,it:[nk,it[1],it[2],it[3],name,0]}],`${who} 님이 집을 ${nc.lv}단계로 넓혔어요`);
-    const [fw,fd]=foot(nc,it[3]),x0=it[1]*T,z0=it[2]*T,x1=(it[1]+fw)*T,z1=(it[2]+fd)*T,bad=[];
+    const gs=growSpot(iid,nk);if(!gs){no('집 둘레 어느 쪽에도 넓힐 자리가 없어요. 집 둘레의 나무·물건을 치워 주세요');return}
+    P.m-=nc.p;commit([{o:'del',id:iid},{o:'add',id:iid,it:[nk,gs[0],gs[1],it[3],name,0]}],`${who} 님이 집을 ${nc.lv}단계로 넓혔어요`);
+    const [fw,fd]=foot(nc,it[3]),x0=gs[0]*T,z0=gs[1]*T,x1=(it[1]+fw)*T,z1=(it[2]+fd)*T,bad=[];
     for(const fid in W.items){const o=W.items[fid];if(!CK[o[0]]?.fine)continue;if(o[1]>=x0&&o[1]<x1&&o[2]>=z0&&o[2]<z1&&!fineFits(fid))bad.push(fid)}
     if(bad.length){const ks=bad.map(f=>W.items[f][0]);commit(bad.map(f=>({o:'del',id:f})));ks.forEach(k=>giveTo(id,k,1));no(`🏠 자리가 안 맞게 된 가구·타일 ${bad.length}개는 가방으로 돌려줬어요`)}
   }else if(a==='fell'){
@@ -1977,8 +1990,9 @@ function act(id,a,v){
   }else if(a==='homeperm'){
     if(Object.values(W.items).some(o=>isHome(o[0])&&o[4]===name)){no('이미 내 집이 있어요');return}P.hg=1;giveTo(id,'b:home1',1);saveSoon();
   }else if(a==='sleep'){
-    if(sunS()>=0)return;W.toff=((W.toff||0)+((1.03-dayPh())%1)*DAY)%DAY;for(const m in msim)if(!MONS[msim[m].t].animal)delete msim[m];
-    commit([{o:'time',v:W.toff}],`${who} 님이 잠을 자서 아침이 됐어요 ☀️`);
+    if(sunS()>=0)return;sleepers[id]=name;sleepCheck(who);
+  }else if(a==='wake'){
+    if(sleepers[id]){delete sleepers[id];sleepCheck(null);commit([],`🛏️ ${who} 님이 잠에서 깼어요`)}
   }else if(a==='order'){
     const c=CK[v.k];if(!isBld(c)||c.noOrder)return;if(P.m<c.p){no('돈이 모자라요');return}if(!matsOk(v.mat,matOf(c.k))){no('재료(원목·돌)가 모자라요');return}P.m-=c.p;commit([]);giveTo(id,'b:'+c.k,1);
     if(id===MYID)toast(`📜 ${c.n} 의뢰서를 받았어요. 손에 들고 지을 곳에 오른쪽 클릭하세요`);
@@ -2028,9 +2042,14 @@ function ensureTown(){ensureRiver();growTrees();const ops=[];
   for(const [k,cx,cz] of [['shop',20+OFF,20+OFF],['builder',16+OFF,20+OFF],['smith',12+OFF,20+OFF]]){if(Object.values(W.items).some(i=>i[0]===k))continue;let ok=null;
     for(let d=0;d<=14&&!ok;d++)for(let dx=-d;dx<=d&&!ok;dx++)for(let dz=-d;dz<=d&&!ok;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==d)continue;if(canPlace(k,cx+dx,cz+dz,0)&&!(Math.abs(cx+dx+1-tileOf(me.x))<3&&Math.abs(cz+dz+1-tileOf(me.z))<3))ok=[cx+dx,cz+dz]}
     if(ok)commit([{o:'add',id:String(W.nid++),it:[k,ok[0],ok[1],0,W.host]}],k==='smith'?'⚒️ 마을에 대장간이 생겼어요':null)}}
-function canGrow(id,nk){const it=W.items[id],c=CK[nk];if(!inRange(c,it[1],it[2],it[3]))return false;const [fw,fd]=foot(c,it[3]),[ow,od]=foot(CK[it[0]],it[3]);
-  for(let i=0;i<fw;i++)for(let j=0;j<fd;j++){const q=occ[(it[2]+j)*N+it[1]+i];if(q&&q!==+id)return false;if(i<ow&&j<od)continue;
-    for(let a=0;a<T;a++)for(let b=0;b<T;b++){const f=((it[2]+j)*T+b)*NF+(it[1]+i)*T+a;for(const L of FL)if(L[0][f]||L[1][f])return false}}return true}
+// 커질 자리 찾기: 먼저 동쪽·남쪽, 막혀 있으면 서쪽·북쪽 등 빈 쪽으로 (지금 집 자리는 꼭 포함)
+function growSpot(id,nk){const it=W.items[id],c=CK[nk],[fw,fd]=foot(c,it[3]),[ow,od]=foot(CK[it[0]],it[3]),ex=fw-ow,ez=fd-od;
+  const fits=(x0,z0)=>{if(!inRange(c,x0,z0,it[3]))return false;
+    for(let i=0;i<fw;i++)for(let j=0;j<fd;j++){const x=x0+i,z=z0+j,q=occ[z*N+x];if(q&&q!==+id)return false;if(x>=it[1]&&x<it[1]+ow&&z>=it[2]&&z<it[2]+od)continue;
+      for(let a=0;a<T;a++)for(let b=0;b<T;b++){const f=(z*T+b)*NF+x*T+a;for(const L of FL)if(L[0][f]||L[1][f])return false}}return true};
+  const cand=[];for(let dx=0;dx<=ex;dx++)for(let dz=0;dz<=ez;dz++)cand.push([dx,dz]);cand.sort((a,b)=>(a[0]+a[1])-(b[0]+b[1]));
+  for(const [dx,dz] of cand){if(fits(it[1]-dx,it[2]-dz))return[it[1]-dx,it[2]-dz]}return null}
+function canGrow(id,nk){return!!growSpot(id,nk)}
 function fineFits(fid){const it=W.items[fid],c=CK[it[0]],L=layerOf(c,it[5]|0),[fw,fd]=foot(c,it[3]),cells=[];
   for(let i=0;i<fw;i++)for(let j=0;j<fd;j++){const q=(it[2]+j)*NF+it[1]+i;if(L[q]===+fid){L[q]=0;cells.push(q)}}
   const ok=canPlaceFine(c,it[1],it[2],it[3],it[5]|0);cells.forEach(q=>L[q]=+fid);return ok}
@@ -2277,7 +2296,7 @@ function frame(){
       let d=m.tr-av.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));av.rotation.y+=d*km;animMon(av,Math.hypot(av.position.x-px,av.position.z-pz)>.004,dt);
       if(av.scale.x>1)av.scale.setScalar(Math.max(1,av.scale.x-dt*.8));
       const u=av.userData,max=MONS[m.t].hp;u.hb.visible=m.hp<max;if(u.hb.visible){const r=clamp(m.hp/max,0,1);u.hf.scale.x=r;u.hf.position.x=-(1-r)*.39;tmpQ.copy(av.quaternion).invert().multiply(camera.quaternion);u.hb.quaternion.copy(tmpQ)}}
-    for(const n of npcs)npcStep(n,dt);qnStep(dt);if(frameN%30===0)nearTick();if(frameN%10===0)cookTick();
+    for(const n of npcs)npcStep(n,dt);qnStep(dt);if(sleeping&&sunS()>=0)wakeUp(false);if(sleeping)keys.clear();if(frameN%30===0)nearTick();if(frameN%10===0)cookTick();
     const sa=ph*Math.PI*2;sun.position.set(me.x+Math.cos(sa)*50,Math.max(15,Math.sin(sa)*70+20),me.z+30);sun.target.position.set(me.x,0,me.z);
     updateHover();updateGhost();
   }else{
@@ -2286,7 +2305,7 @@ function frame(){
   renderer.render(scene,camera);
 }
 frame();
-window.__um={N,growMap,buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
+window.__um={growSpot,get sleeping(){return sleeping},sleepNow,wakeUp,sleepers,get sleepSt(){return sleepSt},N,growMap,buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
 </script>
 </body>
 </html>
