@@ -250,7 +250,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='36';
+const VER='37';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -1846,7 +1846,7 @@ function monTick(){
   const nMon=Object.values(msim).filter(m=>!MONS[m.t].animal).length,nAni=Object.keys(msim).length-nMon;
   // 동물: 낮이든 밤이든 들판에 돌아다녀요. 사람들한테서 너무 멀어지면 사라져요
   for(const id in msim){const m=msim[id];if(MONS[m.t].animal&&!ps.some(q=>Math.hypot(q.x-m.x,q.z-m.z)<70)){delete msim[id];ch=true}}
-  if(ps.length&&now-lastAni>4000&&nAni<Math.min(12,4+ps.length*2)){lastAni=now;const p=ps[Math.floor(Math.random()*ps.length)];
+  if(ps.length&&now-lastAni>(isDay()?4000:20000)&&nAni<Math.min(12,4+ps.length*2)){lastAni=now;const p=ps[Math.floor(Math.random()*ps.length)];
     for(let tr=0;tr<10;tr++){const a=Math.random()*Math.PI*2,d=14+Math.random()*18,x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;
       if(!spawnOk(x,z))continue;
       const fx=Math.floor(x+HALF),fz=Math.floor(z+HALF);if(FL[0][0][fz*NF+fx]||FL[0][1][fz*NF+fx])continue;if(ps.some(q=>Math.hypot(q.x-x,q.z-z)<10))continue;
@@ -2189,7 +2189,7 @@ function frame(){
     camera.position.set(me.x,EYE+camY+(1-Math.cos(bobT*2))*.008,me.z);camera.rotation.set(pitch,yaw,0);
     camera.updateMatrixWorld();
     // 하트가 조금씩 차요
-    if(!dead){const run=moving&&(keys.has('ShiftLeft')||keys.has('ShiftRight'));food=Math.max(0,food-dt*(.016+(moving?.01:0)+(run?.03:0)+(swingFood>0?.02:0)));swingFood=Math.max(0,swingFood-dt);
+    if(!dead){const run=moving&&(keys.has('ShiftLeft')||keys.has('ShiftRight'));food=Math.max(0,food-dt*.75*(.016+(moving?.01:0)+(run?.03:0)+(swingFood>0?.02:0)));   // 배고픔은 조금 천천히swingFood=Math.max(0,swingFood-dt);
       if(me.hp<MAXHP&&food>=14&&now-lastHurt>8000&&now-lastRegen>6000){lastRegen=now;me.hp++;food=Math.max(0,food-.6);renderHearts()}
       if(food<=6&&!hungryWarn){hungryWarn=true;toast('🍗 배가 고파요! 뭘 좀 먹어야 하트가 차요')}
       if(food<=0&&me.hp>1&&now-lastStarve>8000){lastStarve=now;hurtMe(1)}
