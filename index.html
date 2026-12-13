@@ -2,7 +2,8 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes">
 <title>우리 마을</title>
 <style>
 *{box-sizing:border-box}
@@ -126,6 +127,36 @@ input:focus{border-color:#3d8b4f}
 #dead{position:fixed;inset:0;background:rgba(120,0,0,.55);color:#fff;font-size:30px;font-weight:800;display:flex;align-items:center;justify-content:center;z-index:11;text-shadow:2px 2px 0 #3a0000}
 
 #chat{position:fixed;left:14px;bottom:14px;width:290px;z-index:5}
+#touchui{position:fixed;inset:0;pointer-events:none;z-index:6}
+#joy{position:absolute;left:calc(22px + env(safe-area-inset-left));bottom:22px;width:132px;height:132px;border-radius:50%;background:rgba(255,255,255,.16);border:2px solid rgba(255,255,255,.55);pointer-events:auto;touch-action:none}
+#joyk{position:absolute;left:41px;top:41px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 2px 6px rgba(0,0,0,.25)}
+#tbtns{position:absolute;right:calc(16px + env(safe-area-inset-right));bottom:74px;display:grid;grid-template-columns:auto auto auto;gap:10px;align-items:end;pointer-events:auto}
+.tb{width:54px;height:54px;border-radius:50%;font-size:23px;background:rgba(255,255,255,.5);border:2px solid rgba(255,255,255,.85);padding:0;touch-action:none;color:#1d2a35;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.tb.big{width:74px;height:74px;font-size:32px}
+.tb.on,.tb:active{background:#ffd84a}
+#ttop{position:absolute;right:calc(12px + env(safe-area-inset-right));top:60px;display:flex;gap:8px;pointer-events:auto}
+#ttop .tb{width:46px;height:46px;font-size:20px}
+body.touch #chat{bottom:auto;top:96px;left:10px;width:min(42vw,280px)}
+body.touch #chatin{display:none}
+body.touch.chatting #chatin{display:block}
+body.touch #log{font-size:12px;max-height:84px;overflow:hidden;justify-content:flex-end}
+body.touch #log>*{padding:3px 8px}
+body.touch #helpbtn{display:none}
+body.touch #hudbot{bottom:6px}
+@media (max-width:900px),(max-height:520px){
+  #hud{padding:6px 10px;min-width:0;left:8px;top:8px;font-size:12px}
+  #hud *{font-size:12px}
+  #topr{right:8px;top:8px;gap:4px}
+  #topr button,#topr .panel{padding:5px 8px;font-size:12px}
+  .slot{width:38px;height:38px;font-size:19px}
+  #hearts span{font-size:14px}
+  #hunger span{font-size:13px}
+  .win{max-width:96vw;max-height:92vh;padding:10px;overflow:auto}
+  #invgrid .slot{width:34px;height:34px}
+  #toast{top:52px;font-size:13px;max-width:90vw}
+}
+#rotate{position:fixed;inset:0;z-index:30;background:rgba(20,30,40,.92);color:#fff;display:none;align-items:center;justify-content:center;text-align:center;font-size:20px;line-height:1.8;padding:20px}
+body.touch.portrait.ingame #rotate{display:flex}
 #log{display:flex;flex-direction:column;gap:3px;margin-bottom:6px;font-size:14px}
 #log div{background:rgba(29,42,53,.6);color:#fff;padding:4px 10px;border-radius:6px;width:fit-content;max-width:100%;word-break:break-all}
 #log div.sys{background:rgba(61,139,79,.78)}
@@ -192,6 +223,13 @@ input:focus{border-color:#3d8b4f}
   <div id="heldname" style="opacity:0"></div>
   <div id="hudbot"><div id="stats"><div id="hearts"></div><div id="hunger"></div></div><div id="hotbar"></div></div>
   <div id="mineui" class="hide"><div id="minename"></div><div class="mbar"><i id="minefill"></i></div></div>
+  <div id="touchui" class="hide">
+    <div id="joy"><div id="joyk"></div></div>
+    <div id="tbtns"><button class="tb" id="tb_rot" style="visibility:hidden">↻</button><button class="tb" id="tb_run">🏃</button><button class="tb" id="tb_jump">⤴</button>
+      <span></span><button class="tb big" id="tb_use">✋</button><button class="tb big" id="tb_act">⛏️</button></div>
+    <div id="ttop"><button class="tb" id="tb_inv">🎒</button><button class="tb" id="tb_chat">💬</button></div>
+  </div>
+  <div id="rotate">📱↻<br>휴대폰을 <b>가로로</b> 돌려 주세요<br><span style="font-size:15px;opacity:.8">가로 화면에서 더 넓게 볼 수 있어요</span></div>
   <div id="chat">
     <div id="log"></div>
     <input id="chatin" maxlength="60" placeholder="Enter 눌러 채팅">
@@ -206,7 +244,7 @@ input:focus{border-color:#3d8b4f}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='31';
+const VER='32';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -477,7 +515,8 @@ const TX={
 
 // ---------- 3D 장면 ----------
 const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const TOUCH=matchMedia('(pointer:coarse)').matches||(navigator.maxTouchPoints>0&&'ontouchstart' in window);
+renderer.setPixelRatio(Math.min(devicePixelRatio,TOUCH?1.25:2));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 $('view').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
@@ -487,7 +526,7 @@ scene.fog=new THREE.Fog(scene.background,90,240);
 const camera=new THREE.PerspectiveCamera(72,1,0.05,600);camera.rotation.order='YXZ';scene.add(camera);
 const hemi=new THREE.HemisphereLight(0xe6f4ff,0x51703f,1.25);
 const sun=new THREE.DirectionalLight(0xfff4e0,2.3);
-sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+sun.castShadow=true;sun.shadow.mapSize.set(TOUCH?1024:2048,TOUCH?1024:2048);
 Object.assign(sun.shadow.camera,{left:-40,right:40,top:40,bottom:-40,near:1,far:220});
 sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.04;
 scene.add(hemi,sun,sun.target);
@@ -1226,6 +1265,40 @@ cv.addEventListener('mousedown',e=>{
 });
 addEventListener('mouseup',e=>{if(e.button===2){rdrag=null;rmb=false}if(e.button===0){lmb=false;mining=null;taking=null}});
 
+// ---------- 휴대폰 터치 조작 ----------
+// 왼쪽 동그라미: 걷기 · 화면 끌기: 둘러보기 · 화면 톡: 쓰기·놓기·공격 · 화면 꾹: 캐기·베기·줍기
+const joy={x:0,y:0};let touchRun=false;
+if(TOUCH){document.body.classList.add('touch');lockFailed=true;
+  const pr=()=>document.body.classList.toggle('portrait',innerHeight>innerWidth);addEventListener('resize',pr);pr();
+  let jp=null;const J=$('joy'),K=$('joyk');
+  const jmove=e=>{const b=J.getBoundingClientRect(),cx=b.left+b.width/2,cy=b.top+b.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const l=Math.hypot(dx,dy),R=b.width/2-12;if(l>R){dx*=R/l;dy*=R/l}
+    K.style.transform=`translate(${dx}px,${dy}px)`;joy.x=dx/R;joy.y=dy/R;if(Math.hypot(joy.x,joy.y)<.18)joy.x=joy.y=0};
+  J.addEventListener('pointerdown',e=>{e.preventDefault();jp=e.pointerId;try{J.setPointerCapture(jp)}catch(_){}jmove(e)});
+  J.addEventListener('pointermove',e=>{if(e.pointerId===jp)jmove(e)});
+  const jend=e=>{if(e.pointerId!==jp)return;jp=null;joy.x=joy.y=0;K.style.transform=''};J.addEventListener('pointerup',jend);J.addEventListener('pointercancel',jend);
+  // 화면 끌어서 둘러보기, 톡 치기, 꾹 누르기
+  let lp=null;cv.addEventListener('touchstart',e=>e.preventDefault(),{passive:false});
+  cv.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||!inGame||winKind||lp)return;if(document.activeElement&&document.activeElement.blur)document.activeElement.blur();document.body.classList.remove('chatting');
+    lp={id:e.pointerId,x:e.clientX,y:e.clientY,sx:e.clientX,sy:e.clientY,t:performance.now(),moved:false,hold:false};
+    lp.tm=setTimeout(()=>{if(lp&&!lp.moved&&!dead){lp.hold=true;lmb=true;takeLock=false}},320)});
+  cv.addEventListener('pointermove',e=>{if(!lp||e.pointerId!==lp.id)return;const dx=e.clientX-lp.x,dy=e.clientY-lp.y;lp.x=e.clientX;lp.y=e.clientY;
+    if(Math.hypot(e.clientX-lp.sx,e.clientY-lp.sy)>10)lp.moved=true;yaw-=dx*.0065;pitch=clamp(pitch-dy*.0065,-1.5,1.5)});
+  const lend=e=>{if(!lp||e.pointerId!==lp.id)return;clearTimeout(lp.tm);
+    if(lp.hold){lmb=false;mining=null;taking=null}
+    else if(!lp.moved&&performance.now()-lp.t<320&&!dead&&!winKind){const mo=aimMonster();if(mo)attack(mo);else{rmb=true;lastPaint='';useAction();setTimeout(()=>rmb=false,60)}}
+    lp=null};cv.addEventListener('pointerup',lend);cv.addEventListener('pointercancel',lend);
+  // 버튼
+  const hold=(id,down,up)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(!inGame||dead)return;try{b.setPointerCapture(e.pointerId)}catch(_){}down()});
+    if(up){b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)}};
+  hold('tb_act',()=>{if(winKind)return;lmb=true;takeLock=false;const mo=aimMonster();if(mo)attack(mo)},()=>{lmb=false;mining=null;taking=null});
+  hold('tb_use',()=>{if(winKind)return;rmb=true;lastPaint='';useAction()},()=>{rmb=false});
+  hold('tb_jump',()=>{if(me.onGround)me.vy=7.2});
+  hold('tb_run',()=>{touchRun=!touchRun;$('tb_run').classList.toggle('on',touchRun);if(!touchRun){keys.delete('ShiftLeft')}});
+  hold('tb_rot',()=>{rot=(rot+1)%4;ghostKey=''});
+  hold('tb_inv',()=>{if(winKind)closeWin();else openWin('inv')});
+  hold('tb_chat',()=>{const on=!document.body.classList.contains('chatting');document.body.classList.toggle('chatting',on);if(on)setTimeout(()=>$('chatin').focus(),50);else $('chatin').blur()});
+  $('hotbar').addEventListener('touchstart',e=>{const sl=e.target.closest('.slot');if(sl){e.preventDefault();setSel(+sl.dataset.i)}},{passive:false});
+}
 // 오른쪽 클릭: 문 > 상점·사무소·판매대 > 먹기 > 손에 든 물건 놓기
 function sleepNow(){
   if(sunS()>=0){toast('🛏️ 아직 낮이에요. 해가 진 뒤에 잘 수 있어요');return}
@@ -1406,7 +1479,7 @@ function hud(){
 // ---------- 채팅 ----------
 function logMsg(html,sys){const d=document.createElement('div');if(sys)d.className='sys';d.innerHTML=html;$('log').appendChild(d);while($('log').children.length>7)$('log').firstChild.remove();setTimeout(()=>{d.style.transition='opacity 1s';d.style.opacity=.35},15000)}
 $('chatin').addEventListener('keydown',e=>{
-  if(e.key!=='Enter')return;e.preventDefault();const t=$('chatin').value.trim().slice(0,60);$('chatin').value='';$('chatin').blur();if(!lockFailed)lockMouse();if(!t)return;
+  if(e.key!=='Enter')return;e.preventDefault();const t=$('chatin').value.trim().slice(0,60);$('chatin').value='';$('chatin').blur();document.body.classList.remove('chatting');if(!lockFailed)lockMouse();if(!t)return;
   pub(TP+code+'/all',{t:'chat',id:MYID,n:me.name,c:me.color,text:t});showChat(MYID,me.name,me.color,t);
 });
 function showChat(id,n,c,t){logMsg(`<b style="color:${esc(c)}">${esc(n)}</b> ${esc(t)}`);const av=others[id]?.av;if(av)bubble(av,t)}
@@ -1860,7 +1933,7 @@ $('retry').addEventListener('click',()=>{if(isHost)hostStart(code,W);else{const 
 // ---------- 들어가기 / 나가기 ----------
 let inGame=false;
 function enterGame(){
-  inGame=true;$('home').classList.add('hide');$('game').classList.remove('hide');homeErr('');
+  inGame=true;$('home').classList.add('hide');$('game').classList.remove('hide');homeErr('');if(TOUCH){$('touchui').classList.remove('hide');document.body.classList.add('ingame');try{document.documentElement.requestFullscreen?.().catch(()=>{})}catch(e){}}
   $('rcode').textContent=code;$('backup').classList.toggle('hide',!isHost);
   history.replaceState(null,'','?room='+code);
   me.x=1;me.z=3;me.y=0;me.hp=MAXHP;dead=false;yaw=Math.PI*.75;pitch=-.1;
@@ -1957,12 +2030,13 @@ function frame(){
   if(inGame&&W){
     const now=Date.now();
     // 손에 든 것이 놓을 수 있는 물건·의뢰서면 미리보기
-    const hd=itemDef(heldK());toolK=hd&&(hd.place||hd.permit)||null;
+    const hd=itemDef(heldK());toolK=hd&&(hd.place||hd.permit)||null;if(TOUCH&&frameN%10===0)$('tb_rot').style.visibility=toolK?'visible':'hidden';
     // 걷기 · 점프
     let f=0,r=0;
     if(!typing()&&!winKind&&!dead){if(keys.has('KeyW')||keys.has('ArrowUp'))f++;if(keys.has('KeyS')||keys.has('ArrowDown'))f--;if(keys.has('KeyD'))r++;if(keys.has('KeyA'))r--;
-      if(keys.has('ArrowLeft'))yaw+=dt*2;if(keys.has('ArrowRight'))yaw-=dt*2}
-    const moving=!!(f||r);
+      if(keys.has('ArrowLeft'))yaw+=dt*2;if(keys.has('ArrowRight'))yaw-=dt*2;
+      if(joy.x||joy.y){f-=joy.y;r+=joy.x}if(touchRun)keys.add('ShiftLeft')}
+    const moving=Math.hypot(f,r)>.15;
     if(moving){
       const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
       let mx=fx*f+rx*r,mz=fz*f+rz*r;const l=Math.hypot(mx,mz);const sp=(keys.has('ShiftLeft')||keys.has('ShiftRight')?8.5:5)*dt;mx=mx/l*sp;mz=mz/l*sp;
@@ -2069,7 +2143,7 @@ function frame(){
   renderer.render(scene,camera);
 }
 frame();
-window.__um={cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
+window.__um={joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
 </script>
 </body>
 </html>
