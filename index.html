@@ -250,7 +250,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='41';
+const VER='42';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -1277,6 +1277,7 @@ cv.addEventListener('mousedown',e=>{
   if(e.button!==0)return;
   lmb=true;takeLock=false;
   const mo=aimMonster();if(mo){attack(mo);return}
+  const op=aimPlayer();if(op){spank(op);lmb=false;return}
 });
 addEventListener('mouseup',e=>{if(e.button===2){rdrag=null;rmb=false}if(e.button===0){lmb=false;mining=null;taking=null}});
 
@@ -1304,12 +1305,12 @@ if(TOUCH){document.body.classList.add('touch');lockFailed=true;
   document.addEventListener('touchmove',e=>{const t=tFind(e);if(!t)return;e.preventDefault();const dx=t.clientX-lp.x,dy=t.clientY-lp.y;lp.x=t.clientX;lp.y=t.clientY;
     if(Math.hypot(t.clientX-lp.sx,t.clientY-lp.sy)>10)lp.moved=true;yaw-=dx*.0065;pitch=clamp(pitch-dy*.0065,-1.5,1.5)},{passive:false});
   document.addEventListener('touchend',e=>{if(!tFind(e))return;const tap=!lp.hold&&!lp.moved&&performance.now()-lp.t<320;lstop();
-    if(tap&&!dead&&!winKind){const mo=aimMonster();if(mo)attack(mo);else{rmb=true;lastPaint='';useAction();setTimeout(()=>rmb=false,60)}}});
+    if(tap&&!dead&&!winKind){const mo=aimMonster(),op=!mo&&aimPlayer();if(mo)attack(mo);else if(op)spank(op);else{rmb=true;lastPaint='';useAction();setTimeout(()=>rmb=false,60)}}});
   document.addEventListener('touchcancel',e=>{if(tFind(e))lstop()});
   // 버튼
   const hold=(id,down,up)=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();e.stopPropagation();if(!inGame||dead)return;try{b.setPointerCapture(e.pointerId)}catch(_){}down()});
     if(up){b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)}};
-  hold('tb_act',()=>{if(winKind)return;lmb=true;takeLock=false;const mo=aimMonster();if(mo)attack(mo)},()=>{lmb=false;mining=null;taking=null});
+  hold('tb_act',()=>{if(winKind)return;lmb=true;takeLock=false;const mo=aimMonster();if(mo)attack(mo);else{const op=aimPlayer();if(op){spank(op);lmb=false}}},()=>{lmb=false;mining=null;taking=null});
   hold('tb_use',()=>{if(winKind)return;rmb=true;lastPaint='';useAction()},()=>{rmb=false});
   hold('tb_jump',()=>{if(me.onGround)me.vy=jumpV()});
   hold('tb_run',()=>{touchRun=!touchRun;$('tb_run').classList.toggle('on',touchRun);if(!touchRun){keys.delete('ShiftLeft')}});
@@ -1652,6 +1653,27 @@ function setMons(a){const seenM=new Set();
   for(const id in mons)if(!seenM.has(id))dropMon(id)}
 function dropMon(id){const m=mons[id];if(!m)return;chipBurst(m.av.position.clone().setY(1),MONS[m.t].animal?0xdddddd:isDay()?0x555555:0xaa2222,10);scene.remove(m.av);delete mons[id]}
 function monHitFx(m){m.av.scale.setScalar(1.12);chipBurst(m.av.position.clone().setY(1),0xcc2222,5)}
+// ---------- 엉덩이 찰싹! (친구끼리 장난, 아프지 않아요) ----------
+function aimPlayer(){const gs=Object.values(others).filter(o=>o.av.visible&&Math.hypot(o.x-me.x,o.z-me.z)<3.4).map(o=>o.av);if(!gs.length)return null;ray.setFromCamera(CENTER,camera);ray.far=3.2;const h=ray.intersectObjects(gs.concat(nearWalls()),true)[0];ray.far=Infinity;if(!h)return null;
+  for(const id in others){let o=h.object;while(o){if(o===others[id].av)return id;o=o.parent}}return null}
+let lastSpank=0,spankAt=0;
+function spank(id){const now=performance.now();if(now-lastSpank<700||dead)return;lastSpank=now;handSw=.01;spankFx(MYID,id);if(code)pub(TP+code+'/all',{t:'spank',id:MYID,to:id})}
+const OUCH=['아야!','앗 따가워!','야!!','깜짝이야!','😳 뭐야!','으악!','엉덩이 불난다!'];
+function slapSnd(){beep(1400,300,.07,'square',.07);beep(600,200,.09,'sawtooth',.05,.02)}
+function popTxt(x,y,z,t){const s=label(t,'rgba(255,240,120,.95)','#c0392b',256);s.scale.multiplyScalar(.8);s.position.set(x,y,z);scene.add(s);const t0=performance.now();
+  const step=()=>{const k=(performance.now()-t0)/900;if(k>=1){scene.remove(s);return}s.position.y=y+k*.8;s.material.opacity=1-k*k;setTimeout(step,30)};step()}
+function spankFx(from,to){const nm=k=>k===MYID?me.name:(others[k]&&others[k].name)||'누군가';const now=performance.now();
+  if(from!==MYID&&others[from])others[from].av.userData.spk=now;   // 때리는 손짓
+  if(to===MYID){spankAt=now;me.vy=Math.max(me.vy,4.2);slapSnd();toast(`🍑 ${nm(from)} 님이 내 엉덩이를 찰싹! 때렸어요`);   // 내가 맞았어요
+    const f=others[from];if(f){const dx=me.x-f.x,dz=me.z-f.z,l=Math.hypot(dx,dz)||1,nx=me.x+dx/l*.5,nz=me.z+dz/l*.5;if(!blocked(nx,nz)){me.x=nx;me.z=nz}}
+    const ht=$('hurt');if(ht){ht.style.background='radial-gradient(transparent 50%,rgba(255,120,170,.55))';ht.style.opacity=1;setTimeout(()=>{ht.style.opacity=0;setTimeout(()=>ht.style.background='',500)},180)}}
+  else if(others[to]){const o=others[to];o.av.userData.hop=now;bubble(o.av,OUCH[Math.floor(Math.random()*OUCH.length)]);popTxt(o.x,(o.y||0)+1.4,o.z,'찰싹! 🍑');
+    if(Math.hypot(o.x-me.x,o.z-me.z)<25)slapSnd()}
+  logMsg(`🍑 ${esc(nm(from))} 님이 ${esc(nm(to))} 님의 엉덩이를 찰싹!`,true)}
+function spankAnim(av){const u=av.userData,now=performance.now();
+  if(u.spk&&now-u.spk<450){const p=(now-u.spk)/450;u.AR.rotation.x=p<.4?-.3-1.9*(p/.4):-2.2+2.6*((p-.4)/.6)}   // 팔을 들었다가 휙!
+  if(u.hop&&now-u.hop<600){const p=(now-u.hop)/600;av.position.y+=Math.sin(p*Math.PI)*.55;av.rotation.x=-Math.sin(p*Math.PI)*.35;u.AL.rotation.x=u.AR.rotation.x=-2.6*Math.sin(p*Math.PI)}else if(av.rotation.x)av.rotation.x=0}   // 깜짝 놀라 펄쩍!
+const spankRoll=()=>{const k=(performance.now()-spankAt)/500;return k<1?Math.sin(k*Math.PI*4)*.06*(1-k):0};
 function aimMonster(){const gs=Object.values(mons).map(m=>m.av);if(!gs.length)return null;ray.setFromCamera(CENTER,camera);ray.far=3.6;const h=ray.intersectObjects(gs.concat(nearWalls()),true).find(x=>!x.object.userData.hbar);ray.far=Infinity;if(!h||!h.object.userData.mon)return null;for(const id in mons){let o=h.object;while(o){if(o===mons[id].av)return id;o=o.parent}}return null}
 function nearWalls(){const a=[];for(const id in objs)if(near(id,6)&&isBld(CK[W.items[id]?.[0]]))a.push(objs[id]);return a}
 function attack(mid){const now=performance.now();if(now-lastAtk<420)return;lastAtk=now;handSw=.01;
@@ -1811,6 +1833,7 @@ function onAll(d){
   }else if(d.t==='chat'){const o=others[id];showChat(id,o?o.name:String(d.n||'').slice(0,10),o?o.color:'#888',String(d.text||'').slice(0,60))}
   else if(d.t==='leave'){dropOther(id)}
   else if(d.t==='door'){doorOpen[String(d.b)]=!!d.o}
+  else if(d.t==='spank'){spankFx(id,String(d.to||''))}
 }
 function dropOther(id){const o=others[id];if(!o)return;if(isHost&&sleepers[id]){delete sleepers[id];setTimeout(()=>sleepCheck(null),50)}scene.remove(o.av);delete others[id];logMsg(`${esc(o.name)} 님이 나갔어요`,true);hud()}
 
@@ -2225,7 +2248,7 @@ function frame(){
     bobT=moving&&me.onGround?bobT+dt*(keys.has('ShiftLeft')?13:9):bobT*.9;
     // 눈높이는 부드럽게 따라가요 (계단·턱에서 화면이 툭툭 튀지 않게), 걸을 때 흔들림은 아주 작게
     if(camY==null||Math.abs(me.y-camY)>1.2||!me.onGround)camY=me.y;else camY+=(me.y-camY)*Math.min(1,dt*14);
-    camera.position.set(me.x,EYE+camY+(1-Math.cos(bobT*2))*.008,me.z);camera.rotation.set(pitch,yaw,0);
+    camera.position.set(me.x,EYE+camY+(1-Math.cos(bobT*2))*.008,me.z);camera.rotation.set(pitch,yaw,spankRoll());
     camera.updateMatrixWorld();
     // 하트가 조금씩 차요
     if(!dead){const run=moving&&(keys.has('ShiftLeft')||keys.has('ShiftRight'));food=Math.max(0,food-dt*.75*(.016+(moving?.01:0)+(run?.03:0)+(swingFood>0?.02:0)));   // 배고픔은 조금 천천히swingFood=Math.max(0,swingFood-dt);
@@ -2271,6 +2294,7 @@ function frame(){
       else if(taking){const it=W.items[taking.id];aimText=it?`${CK[it[0]].ic} ${CK[it[0]].n} 가방에 넣는 중…`:null;aimProg=taking.prog}
       else if(frameN%6===0){const u=!winKind&&aimUse();const dr=!u&&!winKind&&castFirst(doorList());
         showAim.last=u?(USE_TXT[u]||'💰 오른쪽 클릭(F): 팔기'):dr&&dr.object.userData.door?'🚪 오른쪽 클릭(F): 문 열기·닫기':null;
+        if(!showAim.last&&!winKind){const op=aimPlayer();if(op&&others[op])showAim.last=`🍑 ${others[op].name} · 왼쪽 클릭: 엉덩이 찰싹!`}
         if(!showAim.last&&!winKind){const qh=aimQNpc();if(qh&&W.qn[qh])showAim.last=`💬 ${W.qn[qh].nm} · 오른쪽 클릭(F): 말 걸기${qHasQ(qh)?' (❗ 부탁 있음)':''} · 🎁 선물`}
         if(!showAim.last&&!toolK&&!winKind){const fid=aimTake();if(fid&&W.items[fid]){const fk=W.items[fid][0];
           if(fk==='chest')showAim.last=W.items[fid][4]===me.name?'📦 보관 상자 · 오른쪽 클릭(F): 열기':'📦 '+W.items[fid][4]+' 님의 상자';
@@ -2298,7 +2322,7 @@ function frame(){
     if((st!==lastSent&&pnow-lastPub>100)||pnow-lastPub>2000){lastPub=pnow;lastSent=st;pub(TP+code+'/all',{t:'pos',id:MYID,n:me.name,c:me.color,f:me.face,x:+me.x.toFixed(2),z:+me.z.toFixed(2),y:+me.y.toFixed(2),ry:+me.ry.toFixed(2),mv:moving?1:0,mi:swingNow?1:0,h:heldK()||'',hp:me.hp})}
     // 친구들
     const k=1-Math.exp(-dt*12);
-    for(const id in others){const o=others[id];o.x+=(o.tx-o.x)*k;o.z+=(o.tz-o.z)*k;o.y+=((o.ty||0)-o.y)*k;let d=o.tr-o.ry;d=Math.atan2(Math.sin(d),Math.cos(d));o.ry+=d*k;o.av.position.set(o.x,o.y,o.z);o.av.rotation.y=o.ry;animWalk(o.av,o.mv,dt);if(o.mi)swingArm(o.av,dt)}
+    for(const id in others){const o=others[id];o.x+=(o.tx-o.x)*k;o.z+=(o.tz-o.z)*k;o.y+=((o.ty||0)-o.y)*k;let d=o.tr-o.ry;d=Math.atan2(Math.sin(d),Math.cos(d));o.ry+=d*k;o.av.position.set(o.x,o.y,o.z);o.av.rotation.y=o.ry;animWalk(o.av,o.mv,dt);if(o.mi)swingArm(o.av,dt);spankAnim(o.av)}
     // 몬스터
     const km=1-Math.exp(-dt*8);
     for(const id in mons){const m=mons[id],av=m.av;const px=av.position.x,pz=av.position.z;av.position.x+=(m.tx-px)*km;av.position.z+=(m.tz-pz)*km;
@@ -2314,7 +2338,7 @@ function frame(){
   renderer.render(scene,camera);
 }
 frame();
-window.__um={growSpot,get sleeping(){return sleeping},sleepNow,wakeUp,sleepers,get sleepSt(){return sleepSt},N,growMap,buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
+window.__um={spank,spankFx,aimPlayer,get others(){return others},growSpot,get sleeping(){return sleeping},sleepNow,wakeUp,sleepers,get sleepSt(){return sleepSt},N,growMap,buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
 </script>
 </body>
 </html>
