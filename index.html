@@ -243,14 +243,14 @@ body.touch.portrait.ingame #rotate{display:flex}
   <div id="invwin" class="win hide"><div class="wh"><b>🎒 가방</b><span id="invmoney"></span><button class="x" data-close>✕</button></div><div id="invgrid"></div><div class="small">칸을 눌러 집고 다른 칸을 눌러 옮겨요 · 집은 것을 <button id="dropbtn">땅에 버리기</button></div></div>
   <div id="shopwin" class="win hide"><div class="wh"><b id="shoptitle"></b><span id="shopmoney"></span><button class="x" data-close>✕</button></div><div id="shoptabs"></div><div id="shoplist"></div></div>
   <div id="hurt"></div>
-  <div id="dead" class="hide">쓰러졌어요… 곧 마을 광장에서 다시 일어나요</div>
+  <div id="dead" class="hide">쓰러졌어요… 병원에 실려 갔다가 곧 다시 일어나요 🏥</div>
 </div>
 <div id="bar" class="hide"><span id="bartxt"></span><button id="retry">다시 연결</button></div>
 <div id="toast" style="opacity:0"></div>
 
 <script type="module">
 import * as THREE from 'three';
-const VER='40';
+const VER='41';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -1206,7 +1206,7 @@ function hurtMe(d,fx,fz){
   if(fx!=null){const dx=me.x-fx,dz=me.z-fz,l=Math.hypot(dx,dz)||1;const nx=me.x+dx/l*.7,nz=me.z+dz/l*.7;if(!blocked(nx,nz)){me.x=clamp(nx,-HALF+.5,HALF-.5);me.z=clamp(nz,-HALF+.5,HALF-.5)}me.vy=Math.max(me.vy,3.5)}
   if(me.hp<=0)die();
 }
-function die(){dead=true;mining=null;lmb=rmb=false;keys.clear();$('dead').classList.remove('hide');beep(300,60,.6,'sawtooth',.08);
+function die(){dead=true;mining=null;lmb=rmb=false;keys.clear();send('died',{});$('dead').classList.remove('hide');beep(300,60,.6,'sawtooth',.08);
   setTimeout(()=>{const sp=homeSpawn();me.x=sp[0];me.z=sp[1];if(sp[2])setTimeout(()=>toast('🏠 내 집 앞에서 다시 일어났어요'),300);me.y=0;me.vy=0;me.hp=MAXHP;food=MAXF;dead=false;renderHearts();renderHunger();$('dead').classList.add('hide')},3500)}
 const COOKERS=new Set(['campfire','stove','oven','fire']);
 function aimCooker(){const id=aimTake();return id&&W.items[id]&&COOKERS.has(W.items[id][0])?id:null}
@@ -1935,6 +1935,11 @@ function act(id,a,v){
     const iid=String(v.id),it=W.items[iid],i=v.i,n=v.q;if(!it||(it[0]!=='chest'&&it[0]!=='barn')||it[4]!==name)return;const st=(W.chests[iid]||[]).map(s=>s.slice());
     if(!Number.isInteger(i)||!st[i]||!Number.isInteger(n)||n<1)return;const s=st[i],q=Math.min(n,s[1]);s[1]-=q;if(s[1]<=0)st.splice(i,1);
     commit([{o:'chest',id:iid,v:st}]);giveTo(id,s[0],q,s[2]);
+  }else if(a==='died'){
+    const now=Date.now();if(now-(P.diedT||0)<3000)return;P.diedT=now;   // 쓰러지면 병원비 200~500원 (가진 돈보다 많이는 안 가져가요)
+    const fee=Math.min(Math.max(0,P.m|0),200+Math.floor(Math.random()*31)*10);P.m-=fee;
+    commit([],fee?`🏥 ${who} 님이 쓰러져서 병원비 🪙 ${won(fee)}을 냈어요`:`🏥 ${who} 님이 쓰러졌어요 (돈이 없어서 병원비는 못 냈어요)`);
+    const msg=fee?`🏥 병원비로 🪙 ${won(fee)}이 나갔어요`:'🏥 돈이 없어서 병원비는 안 냈어요';if(id===MYID)toast(msg);else pub(TP+code+'/c/'+id,{t:'no',msg});
   }else if(a==='svc'){
     const sv=String(v.s);P.sv=P.sv||{};const day=qnDay();const lim=(key,max)=>{const g=P.sv[key],c=g&&g[0]===day?g[1]:0;if(c>=max)return false;P.sv[key]=[day,c+1];return true};
     const ok=(msg,x)=>{if(id===MYID)svcOk(sv,x,msg);else pub(TP+code+'/c/'+id,{t:'svcok',s:sv,x,msg})};
