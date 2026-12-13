@@ -250,7 +250,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='39';
+const VER='40';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -1708,20 +1708,24 @@ function qnGossip(hid,pts){const hs=Object.keys(W.qn||{}).filter(h=>h!==hid).sor
   return[`${on}랑은 어릴 때부터 단짝이에요. 뭐든 같이 해요.`,
     pts>=30?`비밀인데요… 사실 ${on}를 좋아해요. 오늘은 말 걸어 볼까 봐요.`:`요즘 ${on}만 보면 가슴이 두근거려요. 왜 그럴까요?`,
     `${on}는 맨날 저랑 내기를 해요. 이번엔 꼭 이길 거예요!`,`${on}는 제 동생이에요. 귀엽지만 말썽꾸러기죠.`,`${on}네 닭이 또 우리 마당에 들어왔어요…`][r]}
-const QN_SLOT=40000;   // 40초마다 할 일을 새로 정해요
+const QN_SLOT=25000;   // 25초마다 할 일을 새로 정해요
 // 사람마다 조금씩 다른 때에 집에 들어가고 나와요
 const qnNight=hid=>sunS()<-.02+(qHash(hid+'n')%5)*.025;
 const qnDay=()=>Math.floor((Date.now()+(W.toff||0))/DAY);
 // 집에 있고 싶은 때: 밤, 오늘은 집에서 쉬는 날(4일에 1번쯤), 잠깐 들어가 쉬는 때
-const qnIn=hid=>{if(qnNight(hid))return true;if(qHash(hid+'d'+qnDay())%4===0)return true;const slot=Math.floor((Date.now()+(W.toff||0))/QN_SLOT);return qHash(hid+':'+slot)%6===5};
+const qnIn=hid=>{if(qnNight(hid))return true;if(qMix(hid+'d'+qnDay())%10===0)return true;const slot=Math.floor((Date.now()+(W.toff||0))/QN_SLOT);return qMix(hid+':'+slot)%12===0};   // 가끔만 집에서 쉬어요
 const qnDoor={};
 const qnMorning=hid=>sunS()>.02+(qHash(hid+'m')%6)*.03;
 function qnGoal(hid,av){const u=av.userData;u.vis=null;
   for(const o in qnav){const ou=qnav[o].userData;if(o!==hid&&ou.vis===hid&&ou.st==='out'&&qnav[o].position.distanceTo(av.position)<6)return av.position.clone()}   // 손님이 오면 기다려요
-  const slot=Math.floor((Date.now()+(W.toff||0))/QN_SLOT),h=qHash(hid+':'+slot),mode=h%6,hs=Object.keys(qnav).sort();
-  if(mode<2&&hs.length>1){const o=hs[(h>>4)%hs.length];const oa=qnav[o===hid?hs[((h>>4)+1)%hs.length]:o];if(oa&&oa.userData.home){u.vis=o===hid?hs[((h>>4)+1)%hs.length]:o;const a=((h>>8)%8)*Math.PI/4;return (oa.userData.st==='out'?oa.position:oa.userData.home).clone().add(new THREE.Vector3(Math.cos(a)*1.3,0,Math.sin(a)*1.3))}}
-  if(mode<5){const dx=((h>>6)%11-5)*.9,dz=((h>>10)%11-5)*.9;return u.home.clone().add(new THREE.Vector3(dx,0,dz))}
-  return u.home}
+  const slot=Math.floor((Date.now()+(W.toff||0))/QN_SLOT),h=qMix(hid+':'+slot),mode=h%10,hs=Object.keys(qnav).sort();
+  if(u.gs===slot&&u.gp&&mode>=3){return u.gp}   // 이번에 정한 곳 (길·먼 산책)
+  if(mode>=3&&mode<6){if(!qnRoads.t||Date.now()-qnRoads.t>20000){qnRoads.a=walkTiles();qnRoads.t=Date.now()}const a=qnRoads.a;   // 마을 길로 나들이
+    if(a.length){const t=a[(h>>>4)%a.length];u.gs=slot;u.gp=new THREE.Vector3((t[0]+.5)*T-HALF,0,(t[1]+.5)*T-HALF);return u.gp}}
+  if(mode>=6&&mode<9){const ang=((h>>>4)%360)*Math.PI/180,d=5+((h>>>12)%10);u.gs=slot;u.gp=u.home.clone().add(new THREE.Vector3(Math.cos(ang)*d,0,Math.sin(ang)*d));return u.gp}   // 집 둘레 먼 산책
+  if(mode<2&&hs.length>1){const o=hs[(h>>>4)%hs.length];const oa=qnav[o===hid?hs[((h>>>4)+1)%hs.length]:o];if(oa&&oa.userData.home){u.vis=o===hid?hs[((h>>>4)+1)%hs.length]:o;const a=((h>>>8)%8)*Math.PI/4;return (oa.userData.st==='out'?oa.position:oa.userData.home).clone().add(new THREE.Vector3(Math.cos(a)*1.3,0,Math.sin(a)*1.3))}}
+  const dx=((h>>>6)%7-3)*.9,dz=((h>>>10)%7-3)*.9;return u.home.clone().add(new THREE.Vector3(dx,0,dz))}
+const qnRoads={a:[],t:0};
 const qnFree=(x,z)=>!blockedAt(x,z,0,.3)&&Math.abs(x)<HALF-1&&Math.abs(z)<HALF-1;
 // 벽은 피해서 걸어요. 막히면 옆으로 비켜 돌아가요 (건물을 뚫고 가지 않아요)
 function qnWalk(av,P,sp){const u=av.userData;let dx=P.x-av.position.x,dz=P.z-av.position.z;const gd=Math.hypot(dx,dz);if(gd<.25)return 0;dx/=gd;dz/=gd;const st=Math.min(sp,gd);
