@@ -87,6 +87,7 @@ input:focus{border-color:#3d8b4f}
 #hearts span.h{background:linear-gradient(90deg,#e8343a 50%,#3a1515 50%);-webkit-background-clip:text;background-clip:text;color:transparent}
 #hearts.blink span{animation:hb .25s 2}
 @keyframes hb{50%{transform:translateY(-3px)}}
+#buffs{position:fixed;left:50%;bottom:112px;transform:translateX(-50%);font-size:13px;font-weight:700;color:#fff;text-shadow:0 1px 3px #000;z-index:5;pointer-events:none;white-space:nowrap}
 #hotbar{display:flex;background:rgba(40,40,40,.55);border:3px solid #1b1b1b;padding:0;pointer-events:auto}
 .slot{position:relative;width:50px;height:50px;border:3px solid;border-color:#5a5a5a #e8e8e8 #e8e8e8 #5a5a5a;background:#8b8b8b;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:pointer}
 #hotbar .slot{background:rgba(139,139,139,.55);border-color:rgba(90,90,90,.8)}
@@ -249,7 +250,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='35';
+const VER='36';
 const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
@@ -605,11 +606,13 @@ function hall(g,o){
 }
 const awning=(g,W,hd,y,c)=>{const n=Math.round(W/.65);for(let i=0;i<n;i++)bx(g,W/n,.12,.4,i%2?0xffffff:c,-W/2+(i+.5)*W/n,y,hd+.2)};
 // 상점·건축 사무소 안쪽: 계산대와 점원 (오른쪽 클릭하면 창이 열려요)
+const CLERK_TXT={shop:'🛒 오른쪽 클릭: 물건 사고팔기',smith:'🔨 오른쪽 클릭: 도구 수리·강화',builder:'📜 오른쪽 클릭: 건물 의뢰',florist:'🌷 오른쪽 클릭: 씨앗·꽃 사기',bakery:'🥖 오른쪽 클릭: 빵 굽기',cafe:'☕ 오른쪽 클릭: 커피 마시기',library:'📖 오른쪽 클릭: 책 읽기',hospital:'🩺 오른쪽 클릭: 치료받기'};
+const USE_ALL={fountain:1,play:1,statue:1,lighthouse:1,clock:1,office:1,school:1};
 function clerk(g,o,kind,col){
   const z=-o.hd+1.5,ms=[bx(g,2.6,1,.6,MT('planks',0x9a7050),0,0,z),bx(g,2.8,.08,.8,MT('marble'),0,1,z)];
   const av=avatar(col,null,1,null,(o.W*7|0)%4,HAIRS[(o.W*3|0)%HAIRS.length],5);av.position.set(0,0,z-.85);g.add(av);av.traverse(m=>{if(m.isMesh)ms.push(m)});
   g.userData.use={kind,meshes:ms};
-  const sg=label(kind==='shop'?'🛒 오른쪽 클릭: 물건 사고팔기':kind==='smith'?'🔨 오른쪽 클릭: 도구 수리·강화':'📜 오른쪽 클릭: 건물 의뢰','rgba(255,255,255,.92)','#2f6e3d',384);sg.material.depthTest=true;sg.scale.multiplyScalar(.6);sg.position.set(0,2.45,z);g.add(sg);
+  const sg=label(CLERK_TXT[kind]||'📜 오른쪽 클릭: 건물 의뢰','rgba(255,255,255,.92)','#2f6e3d',384);sg.material.depthTest=true;sg.scale.multiplyScalar(.6);sg.position.set(0,2.45,z);g.add(sg);
 }
 
 
@@ -678,8 +681,10 @@ const B={
   home4(g){hall(g,{W:9.9,D:9.9,H:3,wall:MT('stonebrick',0xf0ece4),corner:MT('log'),up:1,roof:MT('planks',0x3a4a6a),layers:7,trim:MT('planks',0xffffff),floor:MT('planks',0x9a6a40)})},
   house(g,s){hall(g,{W:5.9,D:5.9,wall:MT('planks',pick([0xffffff,0xf0e0c8,0xd8c0a0],s)),corner:MT('log'),roof:MT('planks',pick([0x9a5a3c,0x6a8aa8,0x7a9a5a,0x8a6a4a],s>>2)),layers:5});bx(g,.5,2,.5,MT('cobble'),1.8,3.05,-1.4)},
   house2(g,s){hall(g,{W:5.9,D:5.9,wall:MT('bricks',pick([0xffffff,0xe8d8d0,0xd0c0c0],s)),up:1,roof:MT('planks',pick([0x6a4a3a,0x4a5a7a,0x7a3a3a],s>>2)),layers:5,floor:MT('planks',0xa87850)})},
-  barn(g){hall(g,{W:7.9,D:5.9,H:3.2,wall:MT('planks',0xc0392b),corner:MT('planks',0xffffff),roof:MT('planks',0x6a4a3a),layers:5,floor:MT('sand'),door:MT('planks',0xffffff),sign:'🛖 헛간'})},
-  florist(g){const o=hall(g,{W:5.9,D:5.9,wall:MT('noise',0xf7f3ea),roof:MT('planks',0x4f8f5a),layers:5,sign:'💐 꽃집',signBg:'rgba(255,255,255,.92)',signFg:'#2f7d3a'});awning(g,5.9,o.hd,2.25,0x3f9a4f)},
+  barn(g){const o=hall(g,{W:7.9,D:5.9,H:3.2,wall:MT('planks',0xc0392b),corner:MT('planks',0xffffff),roof:MT('planks',0x6a4a3a),layers:5,floor:MT('sand'),door:MT('planks',0xffffff),sign:'🛖 헛간'});
+    const cm=MT('planks',0x9a7050),ms=[bx(g,1.2,1,1.2,cm,-2.6,0,-1.6),bx(g,1.2,1,1.2,cm,-1.3,0,-1.8),bx(g,1,.9,1,MT('planks',0xb08050),-2.5,1,-1.7),bx(g,1.2,1,1.2,cm,2.6,0,-1.6)];g.userData.use={kind:'barn',meshes:ms};
+    for(const x of[1.4,2.4])bx(g,.9,.8,1.6,MT('noise',0xe8c860),x,0,.9);const sg=label('📦 오른쪽 클릭: 헛간 창고','rgba(255,255,255,.92)','#2f6e3d',384);sg.material.depthTest=true;sg.scale.multiplyScalar(.6);sg.position.set(-2,2.3,-1.6);g.add(sg)},
+  florist(g){const o=hall(g,{W:5.9,D:5.9,wall:MT('noise',0xf7f3ea),roof:MT('planks',0x4f8f5a),layers:5,sign:'💐 꽃집',signBg:'rgba(255,255,255,.92)',signFg:'#2f7d3a'});awning(g,5.9,o.hd,2.25,0x3f9a4f);clerk(g,o,'florist','#e84393');for(const x of[-2.2,2.2])for(let i=0;i<3;i++){bx(g,.4,.35,.4,0xb5703a,x,0,.4-i*.9);bx(g,.36,.3,.36,[0xff6fa8,0xffd84a,0xb07aff][i],x,.35,.4-i*.9)}},
   shop(g,s){const o=hall(g,{W:5.9,D:5.9,wall:MT('stonebrick',0xeeeeee),floor:MT('check'),sign:'🏪 상점',signBg:'rgba(255,255,255,.95)',signFg:'#c0392b'});awning(g,5.9,o.hd,2.25,pick([0xe74c3c,0x2e86de,0x27ae60],s>>1));clerk(g,o,'shop','#e67e22');
     for(const x of[-2.2,2.2])for(let i=0;i<3;i++)bx(g,.5,.5,.5,[0xc0392b,0xf1c40f,0x2e86de][i],x,i*.5,-o.hd+.6)},
   smith(g){const o=hall(g,{W:5.9,D:5.9,wall:MT('cobble',0xbdbdbd),corner:MT('log'),roof:MT('stonebrick',0x6a6a6a),layers:5,floor:MT('stone',0x9a9a9a),sign:'⚒️ 대장간',signBg:'rgba(60,60,60,.95)',signFg:'#ffb347'});clerk(g,o,'smith','#8e5a3a');
@@ -687,14 +692,15 @@ const B={
     bx(g,.35,.5,.3,0x3a3a3a,1.6,0,1);bx(g,.8,.25,.35,0x4a4a4a,1.6,.5,1);bx(g,.2,.15,.35,0x4a4a4a,2.05,.6,1);bx(g,.06,.06,.4,MT('log'),1.5,.78,1.1);bx(g,.16,.12,.12,0x777777,1.5,.75,1.3)},
   builder(g){const o=hall(g,{W:5.9,D:5.9,wall:MT('planks',0xf0d8a0),corner:MT('log'),roof:MT('planks',0xd08a2a),layers:5,floor:MT('planks',0x9a7050),sign:'🏗️ 건축 사무소',signBg:'rgba(255,220,90,.95)',signFg:'#3a2a10'});clerk(g,o,'builder','#f1c40f');
     for(const [x,z] of[[-2.2,1.4],[2.2,1.4]])bx(g,.7,.7,.7,MT('planks',0xb08050),x,0,z);bx(g,.4,.4,.4,MT('bricks'),2.2,.7,1.4)},
-  bakery(g){const o=hall(g,{W:5.9,D:5.9,wall:MT('noise',0xf3e2c0),roof:MT('planks',0x8a5a3c),layers:5,sign:'🥐 빵집',signBg:'rgba(255,244,220,.95)',signFg:'#8a5a3c'});awning(g,5.9,o.hd,2.25,0x8a5a3c);bx(g,.6,2,.6,MT('bricks'),-1.8,3.05,-1.4)},
-  cafe(g,s){const o=hall(g,{W:5.9,D:5.9,wall:MT('planks',pick([0x8a6a4a,0x7a7a7a,0x9aa070],s)),roof:MT('planks',0x5a3b2e),layers:5,sign:'☕ 카페',signBg:'rgba(245,240,230,.95)',signFg:'#5a3b22'});awning(g,5.9,o.hd,2.25,pick([0xe74c3c,0xf1c40f,0x2c3e50],s))},
+  bakery(g){const o=hall(g,{W:5.9,D:5.9,wall:MT('noise',0xf3e2c0),roof:MT('planks',0x8a5a3c),layers:5,sign:'🥐 빵집',signBg:'rgba(255,244,220,.95)',signFg:'#8a5a3c'});awning(g,5.9,o.hd,2.25,0x8a5a3c);bx(g,.6,2,.6,MT('bricks'),-1.8,3.05,-1.4);clerk(g,o,'bakery','#d4a373');bx(g,1.2,1.4,1,MT('bricks'),-2.2,0,-.3);bx(g,.7,.5,.1,new THREE.MeshStandardMaterial({color:0x552200,emissive:0xff6a00,emissiveIntensity:1}),-2.2,.3,.22,false)},
+  cafe(g,s){const o=hall(g,{W:5.9,D:5.9,wall:MT('planks',pick([0x8a6a4a,0x7a7a7a,0x9aa070],s)),roof:MT('planks',0x5a3b2e),layers:5,sign:'☕ 카페',signBg:'rgba(245,240,230,.95)',signFg:'#5a3b22'});awning(g,5.9,o.hd,2.25,pick([0xe74c3c,0xf1c40f,0x2c3e50],s));clerk(g,o,'cafe','#6f4e37');for(const x of[-1.8,1.8]){bx(g,.8,.06,.8,MT('planks',0x6a4a30),x,.75,.9);bx(g,.1,.75,.1,MT('log'),x,0,.9);bx(g,.4,.45,.4,MT('planks',0x8a6a4a),x-.65,0,.9)}},
   mansion(g){const o=hall(g,{W:7.9,D:7.9,H:3.2,wall:MT('stonebrick',0xf0ece4),corner:MT('log'),up:1,roof:MT('planks',0x3a4a6a),layers:6,trim:MT('planks',0xffffff),floor:MT('planks',0x9a6a40)});
     for(const x of[-1,1])bx(g,.22,3.2,.22,MT('noise',0xffffff),x*.9,0,o.hd+.1)},
   library(g){const o=hall(g,{W:7.9,D:7.9,H:3.4,wall:MT('bricks',0xd8c8b8),trim:MT('stonebrick'),floor:MT('marble'),sign:'📚 도서관',signBg:'rgba(255,255,255,.92)',signFg:'#3a3a6a'});
-    for(const x of[-2.8,-1.4,1.4,2.8])bx(g,.22,3.4,.22,MT('marble'),x,0,o.hd+.1);stepRoof(g,7,1.2,3.65,MT('marble'),2,.35)},
+    for(const x of[-2.8,-1.4,1.4,2.8])bx(g,.22,3.4,.22,MT('marble'),x,0,o.hd+.1);stepRoof(g,7,1.2,3.65,MT('marble'),2,.35);clerk(g,o,'library','#3a3a6a');
+    for(const x of[-o.hw+.45,o.hw-.45])for(const z of[-1.2,.6])for(let i=0;i<3;i++){bx(g,.5,.9,1.4,MT('planks',0x6a4a30),x,i*.9,z);bx(g,.42,.7,1.3,[0xc0392b,0x2e86de,0x27ae60][(i+(z>0?1:0))%3],x,i*.9+.1,z,false)}},
   hospital(g){const o=hall(g,{W:7.9,D:7.9,H:3.2,wall:MT('noise',0xf4f6f8),up:1,trim:MT('stone',0xdddddd),floor:MT('marble'),sign:'🏥 병원',signBg:'rgba(255,255,255,.95)',signFg:'#c0392b'});
-    const cr=new THREE.MeshStandardMaterial({map:TX.noise,color:0xe74c3c,emissive:0x5a0000});bx(g,.3,1.2,.1,cr,0,o.FH+2.7+.3,o.hd+.02);bx(g,1.2,.3,.1,cr,0,o.FH+2.7+.75,o.hd+.02)},
+    const cr=new THREE.MeshStandardMaterial({map:TX.noise,color:0xe74c3c,emissive:0x5a0000});bx(g,.3,1.2,.1,cr,0,o.FH+2.7+.3,o.hd+.02);bx(g,1.2,.3,.1,cr,0,o.FH+2.7+.75,o.hd+.02);clerk(g,o,'hospital','#ecf0f1');for(const z of[.2,1.9]){bx(g,1,.5,1.8,0xffffff,-2.8,0,z-.6);bx(g,.8,.12,.4,0xdfe8f0,-2.8,.5,z-1.3)}},
   lighthouse(g){for(let i=0;i<8;i++)bx(g,2.2-i*.12,1,2.2-i*.12,i%2?0xffffff:0xd03030,0,i,0);bx(g,1.6,.2,1.6,MT('log',0x444444),0,8,0);bx(g,1,1,1,lampMat,0,8.2,0,false);stepRoof(g,1.4,1.4,9.2,MT('noise',0xd03030),3,.35);bx(g,.8,1.6,.08,MT('log'),0,0,1.11)},
   clock(g){const sb=MT('stonebrick');bx(g,2.6,1.2,2.6,sb,0,0,0);bx(g,1.8,5.4,1.8,MT('stonebrick',0xe8dcc0),0,1.2,0);bx(g,2.1,.3,2.1,sb,0,6.6,0);stepRoof(g,2,2,6.9,MT('planks',0x5a3b2e),3,.5);
     for(const [x,z,ry] of[[0,.92,0],[0,-.92,Math.PI],[.92,0,Math.PI/2],[-.92,0,-Math.PI/2]]){const w=new THREE.Group();w.position.set(x,5.6,z);w.rotation.y=ry;g.add(w);bx(w,1.1,1.1,.06,0xffffff,0,-.55,0);bx(w,.08,.4,.04,0x222222,0,0,.05);const h=bx(w,.08,.3,.04,0x222222,0,0,.06);h.rotation.z=-1.2;h.position.set(.12,.05,.06)}
@@ -824,7 +830,7 @@ function makeObj(k,r,seed,x,z,scaf){
     [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dz])=>{const n=x==null?null:kindAt(x+dx,z+dz);nb.road.push(n==='road');nb.flat.push(n==='walk'||n==='plaza')});
     buildRoad(g,nb);
   }else if(scaf){const [fw,fd]=foot(CK[k],r);buildScaffold(g,fw*T,fd*T);g.userData.scaf=1}
-  else{const inner=new THREE.Group();(B[k]||FB[k]||tileB)(inner,seed,k);inner.rotation.y=-r*Math.PI/2;g.add(inner);g.userData.inner=inner}
+  else{const inner=new THREE.Group();(B[k]||FB[k]||tileB)(inner,seed,k);if(USE_ALL[k]){const ms=[];inner.traverse(m=>{if(m.isMesh)ms.push(m)});inner.userData.use={kind:k,meshes:ms}}inner.rotation.y=-r*Math.PI/2;g.add(inner);g.userData.inner=inner}
   return g;
 }
 function buildScaffold(g,w,d){const lg=MT('log');bx(g,w-.2,.06,d-.2,MT('sand'),0,0,0,false);
@@ -1199,7 +1205,7 @@ function hurtMe(d,fx,fz){
   if(me.hp<=0)die();
 }
 function die(){dead=true;mining=null;lmb=rmb=false;keys.clear();$('dead').classList.remove('hide');beep(300,60,.6,'sawtooth',.08);
-  setTimeout(()=>{me.x=1;me.z=3;me.y=0;me.vy=0;me.hp=MAXHP;food=MAXF;dead=false;renderHearts();renderHunger();$('dead').classList.add('hide')},3500)}
+  setTimeout(()=>{const sp=homeSpawn();me.x=sp[0];me.z=sp[1];if(sp[2])setTimeout(()=>toast('🏠 내 집 앞에서 다시 일어났어요'),300);me.y=0;me.vy=0;me.hp=MAXHP;food=MAXF;dead=false;renderHearts();renderHunger();$('dead').classList.add('hide')},3500)}
 const COOKERS=new Set(['campfire','stove','oven','fire']);
 function aimCooker(){const id=aimTake();return id&&W.items[id]&&COOKERS.has(W.items[id][0])?id:null}
 let cookT=0;
@@ -1250,7 +1256,7 @@ addEventListener('keydown',e=>{
   if(e.code==='KeyR'){rot=(rot+1)%4;ghostKey='';return}
   if(e.code==='KeyF'&&!e.repeat){useAction();return}
   if(/^Digit[1-9]$/.test(e.code)){setSel(+e.code.slice(5)-1);return}
-  if(e.code==='Space'){e.preventDefault();if(me.onGround&&!dead)me.vy=7.2}
+  if(e.code==='Space'){e.preventDefault();if(me.onGround&&!dead)me.vy=jumpV()}
   keys.add(e.code);
 });
 addEventListener('keyup',e=>keys.delete(e.code));
@@ -1303,7 +1309,7 @@ if(TOUCH){document.body.classList.add('touch');lockFailed=true;
     if(up){b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up)}};
   hold('tb_act',()=>{if(winKind)return;lmb=true;takeLock=false;const mo=aimMonster();if(mo)attack(mo)},()=>{lmb=false;mining=null;taking=null});
   hold('tb_use',()=>{if(winKind)return;rmb=true;lastPaint='';useAction()},()=>{rmb=false});
-  hold('tb_jump',()=>{if(me.onGround)me.vy=7.2});
+  hold('tb_jump',()=>{if(me.onGround)me.vy=jumpV()});
   hold('tb_run',()=>{touchRun=!touchRun;$('tb_run').classList.toggle('on',touchRun);if(!touchRun){keys.delete('ShiftLeft')}});
   hold('tb_rot',()=>{rot=(rot+1)%4;ghostKey=''});
   hold('tb_inv',()=>{if(winKind)closeWin();else openWin('inv')});
@@ -1328,7 +1334,7 @@ const fishWait=(f,luck)=>(5+Math.random()*9+f.rank*1.6)/(1+luck*.15);
 const biteWin=f=>Math.max(.35,f.win*.55);
 function castRod(){const d=itemDef(heldK());if(isBroken(held())){toast('🎣 낚싯대가 부서졌어요. ⚒️ 대장간에서 고쳐 주세요');return true}
   const p=aimWater();if(!p){toast('🎣 강물을 보고 던져 주세요');return true}
-  const f=pickFish(d.luck),wait=fishWait(f,d.luck);
+  const lk=d.luck+(buffOn('luck')?1:0),f=pickFish(lk),wait=fishWait(f,lk);
   const bob=new THREE.Mesh(bobGeo,bobMat);bob.position.copy(p);bob.position.y=.14;scene.add(bob);
   const lg=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3()]);const line=new THREE.Line(lg,lineMat);line.frustumCulled=false;scene.add(line);
   fish={phase:'wait',p,f,t:performance.now()+wait*1000,fake:performance.now()+1500+Math.random()*3000,bob,line,k:heldK(),slot:sel};beep(600,300,.15,'sine',.06);chipBurst(p,0x9fd3e6,4);return true}
@@ -1351,7 +1357,7 @@ function useAction(){
   if(!W||dead)return;
   if(fish){reelIn();return}
   if(toggleDoor())return;
-  const u=aimUse();if(u){openWin(u);return}
+  const u=aimUse();if(u){openUse(u);return}
   const qh=aimQNpc();if(qh){openQn=qh;openWin('quest');return}
   const bid=aimTake();
   if(bid&&W.items[bid]&&W.items[bid][0]==='chest'){if(W.items[bid][4]!==me.name){toast('📦 다른 사람의 상자예요');return}openChestId=bid;openWin('chest');return}
@@ -1425,11 +1431,11 @@ function smithDone(v){const s=inv[v.slot];if(!s||s[0]!==v.k)return;
   if(v.op==='repair'){s.length=2;toast(`🔧 ${itemDef(v.k).n}을(를) 고쳤어요!`)}else{inv[v.slot]=[nextTool(v.k),1];toast(`⚒️ ${itemDef(inv[v.slot][0]).n}(으)로 강화했어요!`)}
   beep(1200,1200,.08,'square',.05);beep(1500,1500,.12,'square',.05,.1);saveInv();renderInv()}
 let openChestId=null,openQn=null;
-function renderChest(){const id=openChestId,st=(W.chests&&W.chests[id])||[];$('shoptitle').textContent='📦 보관 상자';$('shoptabs').innerHTML='';
+function renderChest(){const id=openChestId,st=(W.chests&&W.chests[id])||[];$('shoptitle').textContent=chestCap(id)>27?'🛖 헛간 창고':'📦 보관 상자';$('shoptabs').innerHTML='';
   const row=(d,n,u,btns)=>`<div class="row"><span class="ic">${d.ic}</span><span class="nm">${esc(d.n)} <b>${n}개</b><small>${d.dur?'내구도 '+(u??d.dur)+'/'+d.dur:''}</small></span>${btns}</div>`;
   const a=st.map((s,i)=>{const d=itemDef(s[0]);return d?row(d,s[1],s[2],`<button data-ct="${i}" data-n="1">1개 꺼내기</button><button class="main" data-ct="${i}" data-n="${s[1]}">모두 꺼내기</button>`):''}).join('');
   const b=inv.map((s,i)=>{if(!s)return'';const d=itemDef(s[0]);return d?row(d,s[1],s[2],`<button data-cp="${i}" data-n="1">1개 넣기</button><button class="main" data-cp="${i}" data-n="${s[1]}">모두 넣기</button>`):''}).join('');
-  $('shoplist').innerHTML=`<div class="small" style="margin:2px 0 6px">📦 상자 안 (${st.length}/27칸)</div>`+(a||'<div class="small" style="padding:8px">비어 있어요</div>')+`<div class="small" style="margin:10px 0 6px">🎒 내 가방</div>`+(b||'<div class="small" style="padding:8px">가방이 비었어요</div>')}
+  $('shoplist').innerHTML=`<div class="small" style="margin:2px 0 6px">📦 안에 든 것 (${st.length}/${chestCap(id)}칸)</div>`+(a||'<div class="small" style="padding:8px">비어 있어요</div>')+`<div class="small" style="margin:10px 0 6px">🎒 내 가방</div>`+(b||'<div class="small" style="padding:8px">가방이 비었어요</div>')}
 function renderQuest(){const hid=openQn,q=W.qn&&W.qn[hid];if(!q){closeWin();return}const P=W.pl[me.name]||{},pts=qaOf(me.name,hid);
   $('shoptitle').textContent=`💬 ${q.nm} (${FACES[q.f]} 사람)`;$('shoptabs').innerHTML='';
   const lk=qLikes(hid).map(k=>itemDef(k)).filter(Boolean),hd=itemDef(heldK()),canGift=hd&&!(hd.dur);
@@ -1447,6 +1453,7 @@ function renderShop(){
   if(kind==='quest'){renderQuest();return}
   if(kind==='builder'){renderBuilder();return}
   if(kind==='smith'){renderSmith();return}
+  if(SVC_T[kind]){renderSvc(kind);return}
   $('shoptitle').textContent=kind==='sell'?'💰 매입소':'🏪 상점';
   $('shoptabs').innerHTML=kind==='sell'?'':STORE_TABS.map((t,i)=>`<button data-t="${i}" class="${i===shopTab?'on':''}">${t[0]}</button>`).join('');
   const list=STORE_TABS[shopTab][1];
@@ -1454,6 +1461,54 @@ function renderShop(){
     $('shoplist').innerHTML=ks.length?ks.map(k=>{const d=itemDef(k),n=invCount(k);return`<div class="row"><span class="ic">${d.ic}</span><span class="nm">${esc(d.n)} <b>${n}개</b><small>하나에 ${won(sellOf(k))}</small></span><span class="pr">${won(sellOf(k)*n)}</span><button data-sell="${k}" data-n="1">1개 팔기</button><button class="main" data-sell="${k}" data-n="${n}">모두 팔기</button></div>`}).join(''):'<div class="empty">팔 수 있는 게 없어요. 광석을 캐거나 몬스터를 잡아 보세요</div>';return}
   $('shoplist').innerHTML=list.map(k=>{const d=itemDef(k);const poor=myMoney()<d.price;return`<div class="row"><span class="ic">${d.ic}</span><span class="nm">${esc(d.n)}<small>${itemInfo(k)}</small></span><span class="pr">${won(d.price)}</span><button class="main" data-buy="${k}" data-n="1" ${poor?'disabled':''}>사기</button>${d.stack>1?`<button data-buy="${k}" data-n="10" ${myMoney()<d.price*10?'disabled':''}>10개</button>`:''}</div>`}).join('');
 }
+// ---------- 건물마다 쓸모 ----------
+const USE_TXT={shop:'🛒 오른쪽 클릭(F): 상점',builder:'📜 오른쪽 클릭(F): 건물 의뢰',smith:'⚒️ 오른쪽 클릭(F): 도구 수리·강화',florist:'🌷 오른쪽 클릭(F): 꽃집 (씨앗·꽃 사기)',bakery:'🥖 오른쪽 클릭(F): 빵집 오븐',cafe:'☕ 오른쪽 클릭(F): 커피 마시기',library:'📖 오른쪽 클릭(F): 책 읽기',hospital:'🩺 오른쪽 클릭(F): 치료받기',barn:'📦 오른쪽 클릭(F): 헛간 창고',
+  fountain:'⛲ 오른쪽 클릭(F): 동전 던지기',play:'🛝 놀이터 · 안에서는 점프가 아주 높아요',statue:'✨ 황금 광장 · 근처에 있으면 체력이 차요',lighthouse:'🗼 등대 · 근처엔 밤 몬스터가 안 생겨요',clock:'🕰️ 오른쪽 클릭(F): 시간 보기',office:'💼 오른쪽 클릭(F): 아르바이트',school:'🏫 오른쪽 클릭(F): 수업 듣기'};
+const SVC_T={bakery:'🥐 빵집 오븐',cafe:'☕ 카페',library:'📚 도서관',hospital:'🏥 병원',fountain:'⛲ 분수',play:'🛝 놀이터',statue:'🟨 황금 블록 광장',lighthouse:'🗼 등대',clock:'🕰️ 시계탑',office:'🏢 빌딩',school:'🏫 학교'};
+const buff={};const buffOn=k=>(buff[k]||0)>Date.now();
+const BUFF_IC={spd:'☕ 빠른 걸음',mine:'📖 캐기 요령',luck:'🍀 행운'};
+function openUse(u){if(u==='florist'){shopTab=1;openWin('shop');return}
+  if(u==='barn'){const it=W.items[lastUseId];if(!it||it[4]!==me.name){toast('🛖 다른 사람의 헛간 창고예요');return}openChestId=lastUseId;openWin('chest');return}
+  openWin(u)}
+const chestCap=id=>W.items[id]&&W.items[id][0]==='barn'?54:27;
+function svcLeft(key,max){const P=W.pl[me.name]||{},g=(P.sv||{})[key];return max-(g&&g[0]===qnDay()?g[1]:0)}
+let quiz=null,workEnd=0,workT=0;
+function newQuiz(){const op=Math.random()<.5?'+':Math.random()<.5?'-':'×';let a,b,r;if(op==='×'){a=2+Math.floor(Math.random()*8);b=2+Math.floor(Math.random()*8);r=a*b}else if(op==='+'){a=10+Math.floor(Math.random()*80);b=5+Math.floor(Math.random()*40);r=a+b}else{a=30+Math.floor(Math.random()*60);b=5+Math.floor(Math.random()*25);r=a-b}
+  const ch=new Set([r]);while(ch.size<3)ch.add(r+(Math.floor(Math.random()*9)-4||5));quiz={q:`${a} ${op} ${b} = ?`,r,ch:[...ch].sort(()=>Math.random()-.5)}}
+function renderSvc(k){$('shoptitle').textContent=SVC_T[k];$('shoptabs').innerHTML='';const row=(ic,nm,sm,btn)=>`<div class="row"><span class="ic">${ic}</span><span class="nm">${nm}<small>${sm}</small></span>${btn}</div>`;let h='';
+  if(k==='bakery'){const w=invCount('wheat'),p=invCount('potato');h=row('🍞','빵 굽기',`밀 2개 → 빵 1개 · 빵집 오븐은 바로 구워져요 (가진 밀 ${w}개)`,`<button class="main" data-svc="bread" ${w>=2?'':'disabled'}>굽기</button>`)+row('🥔','감자 굽기',`감자 1개 → 구운 감자 1개 (가진 감자 ${p}개)`,`<button class="main" data-svc="bpotato" ${p>=1?'':'disabled'}>굽기</button>`)}
+  else if(k==='cafe')h=row('☕','따뜻한 커피','배가 1칸 차고, 3분 동안 25% 빨리 걸어요',`<span class="pr">${won(60)}</span><button class="main" data-svc="coffee">마시기</button>`);
+  else if(k==='library'){const l=svcLeft('book',1);h=row('📖','책 읽기','5분 동안 광석 캐기·나무 베기가 40% 빨라져요 · 하루 1번, 무료',`<button class="main" data-svc="book" ${l>0?'':'disabled'}>${l>0?'읽기':'내일 또 와요'}</button>`)}
+  else if(k==='hospital'){const miss=MAXHP-me.hp;h=row('🩺','치료받기',miss>0?`잃은 체력 ${miss} · 다 나아요`:'아픈 데가 없어요. 건강해요!',`<span class="pr">${won(miss*15)}</span><button class="main" data-svc="heal" ${miss>0?'':'disabled'}>치료</button>`)}
+  else if(k==='fountain')h=row('🪙','동전 던지기','소원을 빌어요… 운이 좋으면 🍀 행운(5분 동안 좋은 물고기가 잘 잡혀요)이나 돈이 나와요',`<span class="pr">${won(20)}</span><button class="main" data-svc="coin">던지기</button>`);
+  else if(k==='play')h=row('🛝','놀이터','놀이터 안에서는 점프가 아주 높아져요. 친구랑 뛰어 놀아요!','');
+  else if(k==='statue')h=row('✨','황금 블록 광장','광장 가까이에 있으면 배가 고파도 4초마다 체력이 1씩 차요','');
+  else if(k==='lighthouse')h=row('🗼','등대','등대 둘레 28m 안에는 밤에 몬스터가 생기지 않아요','');
+  else if(k==='clock'){const ph=dayPh(),day=ph<.5,left=Math.ceil((day?.5-ph:1-ph)*DAY/1000);h=row(day?'☀️':'🌙',`지금은 ${day?'낮':'밤'}이에요`,`${day?'밤':'아침'}까지 ${Math.floor(left/60)}분 ${left%60}초 남았어요`,'')}
+  else if(k==='office'){const l=svcLeft('work',3),busy=workEnd>Date.now();h=row('💼','아르바이트',busy?`서류 정리하는 중… ${Math.ceil((workEnd-Date.now())/1000)}초`:`8초 동안 일하고 🪙 120원 받기 · 오늘 남은 ${Math.max(0,l)}번`,`<button class="main" data-svc="work" ${l>0&&!busy?'':'disabled'}>${l>0?(busy?'일하는 중…':'일하기'):'내일 또 와요'}</button>`)}
+  else if(k==='school'){const l=svcLeft('school',5);if(!quiz)newQuiz();h=row('✏️',l>0?`문제: <b>${quiz.q}</b>`:'오늘 수업은 끝났어요',l>0?`맞히면 🪙 40원 · 오늘 남은 ${l}문제`:'내일 또 와요','')+(l>0?`<div style="display:flex;gap:8px;justify-content:center;margin-top:8px">${quiz.ch.map(c=>`<button class="main" data-quiz="${c}">${c}</button>`).join('')}</div>`:'')}
+  $('shoplist').innerHTML=h}
+function svcClick(sv){
+  if(sv==='bread'){if(invCount('wheat')<2)return;invRemove('wheat',2);giveMe('bread',1,true);renderInv();saveInv();ding(2);toast('🍞 빵이 구워졌어요!');renderSvc('bakery');return}
+  if(sv==='bpotato'){if(invCount('potato')<1)return;invRemove('potato',1);giveMe('bpotato',1,true);renderInv();saveInv();ding(2);toast('🥔 구운 감자 완성!');renderSvc('bakery');return}
+  if(sv==='work'){if(workEnd>Date.now())return;workEnd=Date.now()+8000;clearInterval(workT);workT=setInterval(()=>{if(winKind!=='office'){clearInterval(workT);workEnd=0;return}if(Date.now()>=workEnd){clearInterval(workT);workEnd=0;send('svc',{s:'work'})}renderSvc('office')},500);renderSvc('office');return}
+  send('svc',{s:sv,hp:me.hp});beep(600,800,.08,'sine',.04)}
+function quizAns(v){if(!quiz)return;if(v===quiz.r){send('svc',{s:'school'});ding(3)}else{toast(`❌ 아쉬워요! 정답은 ${quiz.r} 이에요`);beep(200,120,.15,'square',.04)}quiz=null;setTimeout(()=>{if(winKind==='school')renderSvc('school')},300)}
+function svcOk(sv,x,msg){const now=Date.now();
+  if(sv==='coffee'){food=Math.min(MAXF,food+2);renderHunger();buff.spd=now+180000}
+  else if(sv==='heal'){me.hp=MAXHP;renderHearts()}
+  else if(sv==='book')buff.mine=now+300000;
+  else if(sv==='coin'&&x==='luck')buff.luck=now+300000;
+  saveInv();if(msg)toast(msg);setTimeout(()=>{if(SVC_T[winKind])renderSvc(winKind)},300)}
+// 근처 건물 효과 (놀이터 점프, 광장 회복)
+let nearB={},lastStatue=0;
+function nearTick(){if(!W)return;nearB={};for(const id in W.items){const k=W.items[id][0];if(k!=='statue'&&k!=='play')continue;const g=objs[id];if(!g||g.userData.scaf)continue;const d=Math.hypot(g.position.x-me.x,g.position.z-me.z);if(k==='statue'&&d<5)nearB.statue=1;if(k==='play'&&d<3.1)nearB.play=1}
+  const now=Date.now();if(nearB.statue&&!dead&&me.hp<MAXHP&&now-lastStatue>4000){lastStatue=now;me.hp=Math.min(MAXHP,me.hp+1);renderHearts()}
+  let bf=$('buffs');if(!bf){bf=document.createElement('div');bf.id='buffs';document.body.appendChild(bf)}
+  bf.innerHTML=Object.keys(BUFF_IC).filter(buffOn).map(k=>`${BUFF_IC[k]} ${Math.ceil((buff[k]-now)/60000)}분`).join(' · ')+(nearB.play?' · 🛝 높이 뛰기':'')}
+const jumpV=()=>nearB.play?11.5:7.2;
+function nearLight(x,z){for(const id in W.items){if(W.items[id][0]!=='lighthouse')continue;const g=objs[id];if(g&&Math.hypot(g.position.x-x,g.position.z-z)<28)return true}return false}
+function homeSpawn(){const mh=myHome(),id=mh&&mh[0],i=id&&hallOf(id);if(i&&!objs[id].userData.scaf){const H=i.userData.hall,p=i.localToWorld(new THREE.Vector3(0,0,H.hd+1.2));if(!blocked(p.x,p.z))return[p.x,p.z,1]}return[1,3,0]}
 function myHome(){return Object.entries(W.items).find(([id,it])=>isHome(it[0])&&it[4]===me.name)}
 function myBuildings(){return Object.entries(W.items).filter(([id,it])=>isBld(CK[it[0]])&&it[0]!=='nhouse'&&it[4]===me.name)}
 function dirTo(x,z){const dx=x-me.x,dz=z-me.z,d=Math.hypot(dx,dz);const a=['북','북동','동','남동','남','남서','서','북서'][Math.round((Math.atan2(dx,-dz)/(Math.PI/4)+8))%8];return`${Math.round(d)}m ${a}쪽`}
@@ -1474,6 +1529,8 @@ function renderBuilder(){
 }
 $('shoptabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;shopTab=+b.dataset.t;renderShop()});
 $('shoplist').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.disabled)return;
+  if(b.dataset.svc){svcClick(b.dataset.svc);return}
+  if(b.dataset.quiz!=null){quizAns(+b.dataset.quiz);return}
   if(b.dataset.cp!=null){const i=+b.dataset.cp,s=inv[i];if(!s)return;const n=Math.min(+b.dataset.n,s[1]);const k=s[0],u=s[2];s[1]-=n;if(s[1]<=0)inv[i]=null;saveInv();renderInv();send('cput',{id:openChestId,k,q:n,u});return}
   if(b.dataset.ct!=null){send('ctake',{id:openChestId,i:+b.dataset.ct,q:+b.dataset.n});return}
   if(b.dataset.gift){const hid=openQn,sl=held(),d=itemDef(sl?.[0]);if(!d||d.dur)return;const k=sl[0];takeHeld(1);renderInv();saveInv();send('gift',{h:hid,k});beep(700,900,.1,'sine',.04);setTimeout(()=>{if(winKind==='quest')renderQuest()},500);return}
@@ -1516,8 +1573,9 @@ function toggleDoor(){const h=castFirst(doorList());if(!h||!h.object.userData.do
   if(W.items[id]&&W.items[id][0]==='nhouse'&&!doorOpen[id]&&W.qn&&W.qn[id]){const pts=qaOf(me.name,id);if(pts<FRIEND){toast(`🔒 ${W.qn[id].nm}의 집이에요. 선물을 주며 더 친해지면 들어갈 수 있어요 (💗 ${pts}/${FRIEND})`);beep(120,90,.12,'square',.04);return true}}
   const o=!doorOpen[id];if(!o){const was=doorOpen[id];doorOpen[id]=false;if(blocked(me.x,me.z)){doorOpen[id]=was;toast('문 사이에 서 있어요');return true}}
   doorOpen[id]=o;beep(o?200:150,o?90:70,.14,'square',.05);if(code)pub(TP+code+'/all',{t:'door',id:MYID,b:id,o:o?1:0});return true}
-function useMeshes(){const a=[];for(const id in objs){const u=objs[id].userData.inner&&objs[id].userData.inner.userData.use;if(u&&near(id,12))for(const m of u.meshes){m.userData.useKind=u.kind;a.push(m)}}return a}
-function aimUse(){const h=castFirst(useMeshes());if(!h)return null;let o=h.object;while(o&&!o.userData.useKind)o=o.parent;return o?o.userData.useKind:null}
+function useMeshes(){const a=[];for(const id in objs){const u=objs[id].userData.inner&&objs[id].userData.inner.userData.use;if(u&&near(id,12)&&!objs[id].userData.scaf)for(const m of u.meshes){m.userData.useKind=u.kind;m.userData.useId=id;a.push(m)}}return a}
+let lastUseId=null;
+function aimUse(){const h=castFirst(useMeshes());if(!h)return null;let o=h.object;while(o&&!o.userData.useKind)o=o.parent;if(o)lastUseId=o.userData.useId;return o?o.userData.useKind:null}
 function aimBlock(){const h=castFirst(rockList().concat(occList()));if(!h||h.object.userData.q==null)return null;return{m:h.object,p:h.point.clone()}}
 // 놓은 작은 물건 (건물이 아닌 것)을 겨누기. 벽이 가리면 안 돼요
 function aimTake(){const gs=[];for(const id in objs){if(!near(id,7))continue;objs[id].userData.iid=id;gs.push(objs[id])}
@@ -1797,7 +1855,7 @@ function monTick(){
   else if(isNight()&&ps.length&&now-lastSpawn>2500&&nMon<Math.min(14,3+ps.length*3)){
     lastSpawn=now;const p=ps[Math.floor(Math.random()*ps.length)];
     for(let tr=0;tr<10;tr++){const a=Math.random()*Math.PI*2,d=15+Math.random()*12,x=p.x+Math.cos(a)*d,z=p.z+Math.sin(a)*d;
-      if(!spawnOk(x,z))continue;                     // 건물·물건이 있는 칸(건물 안 포함)에는 안 생겨요
+      if(!spawnOk(x,z)||nearLight(x,z))continue;                     // 건물·물건이 있는 칸(건물 안 포함)에는 안 생겨요, 등대 근처도 안 생겨요
       const fx=Math.floor(x+HALF),fz=Math.floor(z+HALF);if(FL[0][0][fz*NF+fx]||FL[0][1][fz*NF+fx])continue;
       if(ps.some(q=>Math.hypot(q.x-x,q.z-z)<12))continue;
       const t=MON_T[Math.floor(Math.random()*MON_T.length)];msim['m'+(mNext++)]={t,x,z,ry:0,hp:MONS[t].hp,cd:0,kx:0,kz:0};ch=true;break}
@@ -1850,15 +1908,24 @@ function act(id,a,v){
     const r=a=>a[0]+Math.floor(Math.random()*(a[1]-a[0]+1));commit([{o:'crop',id:iid,v:null}]);giveTo(id,C.out,r(C.on));const sn=r(C.sn);if(sn)giveTo(id,C.seed,sn);
   }else if(a==='cput'){
     const iid=String(v.id),it=W.items[iid],k=String(v.k),n=v.q,d=itemDef(k);if(!d||!Number.isInteger(n)||n<1||n>64)return;const u=typeof v.u==='number'?v.u:undefined;
-    if(!it||it[0]!=='chest'||it[4]!==name){no('상자를 열 수 없어요');giveTo(id,k,n,u);return}
+    if(!it||(it[0]!=='chest'&&it[0]!=='barn')||it[4]!==name){no('상자를 열 수 없어요');giveTo(id,k,n,u);return}
     const st=(W.chests[iid]||[]).map(s=>s.slice());let left=n;
     if(!d.dur)for(const s of st){if(s[0]===k&&s[1]<d.stack){const a=Math.min(left,d.stack-s[1]);s[1]+=a;left-=a}if(!left)break}
-    while(left>0&&st.length<27){const a=d.dur?1:Math.min(left,d.stack);st.push(d.dur?[k,1,u??d.dur]:[k,a]);left-=a}
+    while(left>0&&st.length<chestCap(iid)){const a=d.dur?1:Math.min(left,d.stack);st.push(d.dur?[k,1,u??d.dur]:[k,a]);left-=a}
     if(left>0){no('상자가 꽉 찼어요');giveTo(id,k,left,u)}commit([{o:'chest',id:iid,v:st}]);
   }else if(a==='ctake'){
-    const iid=String(v.id),it=W.items[iid],i=v.i,n=v.q;if(!it||it[0]!=='chest'||it[4]!==name)return;const st=(W.chests[iid]||[]).map(s=>s.slice());
+    const iid=String(v.id),it=W.items[iid],i=v.i,n=v.q;if(!it||(it[0]!=='chest'&&it[0]!=='barn')||it[4]!==name)return;const st=(W.chests[iid]||[]).map(s=>s.slice());
     if(!Number.isInteger(i)||!st[i]||!Number.isInteger(n)||n<1)return;const s=st[i],q=Math.min(n,s[1]);s[1]-=q;if(s[1]<=0)st.splice(i,1);
     commit([{o:'chest',id:iid,v:st}]);giveTo(id,s[0],q,s[2]);
+  }else if(a==='svc'){
+    const sv=String(v.s);P.sv=P.sv||{};const day=qnDay();const lim=(key,max)=>{const g=P.sv[key],c=g&&g[0]===day?g[1]:0;if(c>=max)return false;P.sv[key]=[day,c+1];return true};
+    const ok=(msg,x)=>{if(id===MYID)svcOk(sv,x,msg);else pub(TP+code+'/c/'+id,{t:'svcok',s:sv,x,msg})};
+    if(sv==='coffee'){if(P.m<60){no('돈이 모자라요');return}P.m-=60;commit([]);ok('☕ 커피를 마셨어요! 3분 동안 빨리 걸어요')}
+    else if(sv==='heal'){const miss=Math.max(0,Math.min(MAXHP,MAXHP-(v.hp|0))),c=miss*15;if(!miss)return;if(P.m<c){no(`치료비가 모자라요 (🪙 ${won(c)})`);return}P.m-=c;commit([]);ok('🩺 치료를 받았어요. 다 나았어요!')}
+    else if(sv==='book'){if(!lim('book',1)){no('📖 오늘은 이미 책을 읽었어요. 내일 또 와요');return}commit([]);ok('📖 책에서 요령을 배웠어요! 5분 동안 캐기·베기가 빨라져요')}
+    else if(sv==='coin'){if(P.m<20){no('돈이 모자라요');return}P.m-=20;const r=Math.random();let x='',msg='⛲ 퐁당! 소원을 빌었어요';if(r<.08){P.m+=200;msg='⛲ 와! 분수에서 🪙 200원이 나왔어요!'}else if(r<.4){x='luck';msg='🍀 행운이 찾아왔어요! 5분 동안 좋은 물고기가 잘 잡혀요'}commit([]);ok(msg,x)}
+    else if(sv==='work'){if(!lim('work',3)){no('💼 오늘 아르바이트는 끝났어요. 내일 또 와요');return}P.m+=120;commit([]);ok('💼 수고했어요! 🪙 120원을 받았어요')}
+    else if(sv==='school'){if(!lim('school',5)){no('🏫 오늘 수업은 끝났어요. 내일 또 와요');return}P.m+=40;commit([]);ok('🏫 정답! 🪙 40원을 받았어요')}
   }else if(a==='gift'){
     const hid=String(v.h),q=W.qn&&W.qn[hid],k=String(v.k),d=itemDef(k);if(!d)return;if(!q||d.dur){giveTo(id,k,1);return}
     P.qa=P.qa||{};P.qg=P.qg||{};const day=qnDay(),g=P.qg[hid],cnt=g&&g[0]===day?g[1]:0;
@@ -1988,6 +2055,7 @@ function onClientMsg(d){
   else if(d.t==='give'&&itemDef(d.k)&&(d.n|0)>0)giveMe(d.k,d.n|0,false,d.u>=0?d.u|0:undefined);
   else if(d.t==='hurt')hurtMe(clamp(d.d|0,0,10),+d.x,+d.z);
   else if(d.t==='no')toast(String(d.msg||''));
+  else if(d.t==='svcok')svcOk(String(d.s),d.x,String(d.msg||''));
   else if(d.t==='old')bar('내 화면이 옛 버전이에요. 새로 고침해 주세요');
   else if(d.t==='bye'){logMsg('방장이 마을을 닫았어요',true);bar('방장이 마을을 닫았어요')}
 }
@@ -2103,7 +2171,7 @@ function frame(){
     const moving=Math.hypot(f,r)>.15;
     if(moving){
       const fx=-Math.sin(yaw),fz=-Math.cos(yaw),rx=Math.cos(yaw),rz=-Math.sin(yaw);
-      let mx=fx*f+rx*r,mz=fz*f+rz*r;const l=Math.hypot(mx,mz);const sp=(keys.has('ShiftLeft')||keys.has('ShiftRight')?8.5:5)*dt;mx=mx/l*sp;mz=mz/l*sp;
+      let mx=fx*f+rx*r,mz=fz*f+rz*r;const l=Math.hypot(mx,mz);const sp=(keys.has('ShiftLeft')||keys.has('ShiftRight')?8.5:5)*dt*(buffOn('spd')?1.25:1);mx=mx/l*sp;mz=mz/l*sp;
       const nst=Math.max(1,Math.ceil(Math.hypot(mx,mz)/.05));
       for(let i=0;i<nst;i++){
         const nx=clamp(me.x+mx/nst,-HALF+.5,HALF-.5);if(canStep(me.x,me.z,nx,me.z))me.x=nx;
@@ -2138,14 +2206,14 @@ function frame(){
         mining.p=b.p;taking=null;
         if(mining.o<=tier){swingNow=true;
           handSw+=dt/.45;if(handSw>=1){handSw-=1;tock();chipBurst(mining.p,ORE_CHIP[mining.o]);mining.m.scale.setScalar(.93)}
-          mining.prog+=dt/ORES[mining.o].t*(1+.25*(tier-mining.o));
+          mining.prog+=dt/ORES[mining.o].t*(1+.25*(tier-mining.o))*(buffOn('mine')?1.4:1);
           if(mining.prog>=1){mining.m.userData.done=true;thud();send('mine',{q:mining.q,s:mining.s});wearHeld(1);chipBurst(mining.p,ORE_CHIP[mining.o]);mining=null}
         }
       }else{mining=null;
         const tr=aimTree();
         if(tr){taking=null;if(!chop||chop.id!==tr)chop={id:tr,hits:0};
           if(hd&&hd.axe!=null&&!isBroken(held())){swingNow=true;handSw+=dt/.5;
-            if(handSw>=1){handSw-=1;chop.hits+=hd.pw;wearHeld(1);tock();beep(180,120,.08,'square',.05);const g=objs[tr];if(g){g.rotation.z=(Math.random()<.5?-1:1)*.08;chipBurst(g.position.clone().setY(1.2),0x8a6040,4)}
+            if(handSw>=1){handSw-=1;chop.hits+=hd.pw*(buffOn('mine')?1.4:1);wearHeld(1);tock();beep(180,120,.08,'square',.05);const g=objs[tr];if(g){g.rotation.z=(Math.random()<.5?-1:1)*.08;chipBurst(g.position.clone().setY(1.2),0x8a6040,4)}
               if(chop.hits>=TREE_HP){send('fell',{id:tr});chop=null}}}}
         else{chop=null;
         const tid=!takeLock&&aimTake();
@@ -2163,7 +2231,7 @@ function frame(){
       else if(!toolK&&frameN%6===0&&aimTree()){showAim.last=hd&&hd.axe!=null?(isBroken(held())?'🪓 도끼가 부서졌어요. ⚒️ 대장간에서 고쳐 주세요':`🌳 나무 · 왼쪽 꾹: 도끼로 베기 (${Math.ceil(TREE_HP/hd.pw)}번)`):'🌳 나무 · 🪓 도끼를 들어야 벨 수 있어요'}
       else if(taking){const it=W.items[taking.id];aimText=it?`${CK[it[0]].ic} ${CK[it[0]].n} 가방에 넣는 중…`:null;aimProg=taking.prog}
       else if(frameN%6===0){const u=!winKind&&aimUse();const dr=!u&&!winKind&&castFirst(doorList());
-        showAim.last=u?(u==='shop'?'🛒 오른쪽 클릭(F): 상점':u==='builder'?'📜 오른쪽 클릭(F): 건물 의뢰':u==='smith'?'⚒️ 오른쪽 클릭(F): 도구 수리·강화':'💰 오른쪽 클릭(F): 팔기'):dr&&dr.object.userData.door?'🚪 오른쪽 클릭(F): 문 열기·닫기':null;
+        showAim.last=u?(USE_TXT[u]||'💰 오른쪽 클릭(F): 팔기'):dr&&dr.object.userData.door?'🚪 오른쪽 클릭(F): 문 열기·닫기':null;
         if(!showAim.last&&!winKind){const qh=aimQNpc();if(qh&&W.qn[qh])showAim.last=`💬 ${W.qn[qh].nm} · 오른쪽 클릭(F): 말 걸기${qHasQ(qh)?' (❗ 부탁 있음)':''} · 🎁 선물`}
         if(!showAim.last&&!toolK&&!winKind){const fid=aimTake();if(fid&&W.items[fid]){const fk=W.items[fid][0];
           if(fk==='chest')showAim.last=W.items[fid][4]===me.name?'📦 보관 상자 · 오른쪽 클릭(F): 열기':'📦 '+W.items[fid][4]+' 님의 상자';
@@ -2198,7 +2266,7 @@ function frame(){
       let d=m.tr-av.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));av.rotation.y+=d*km;animMon(av,Math.hypot(av.position.x-px,av.position.z-pz)>.004,dt);
       if(av.scale.x>1)av.scale.setScalar(Math.max(1,av.scale.x-dt*.8));
       const u=av.userData,max=MONS[m.t].hp;u.hb.visible=m.hp<max;if(u.hb.visible){const r=clamp(m.hp/max,0,1);u.hf.scale.x=r;u.hf.position.x=-(1-r)*.39;tmpQ.copy(av.quaternion).invert().multiply(camera.quaternion);u.hb.quaternion.copy(tmpQ)}}
-    for(const n of npcs)npcStep(n,dt);qnStep(dt);if(frameN%10===0)cookTick();
+    for(const n of npcs)npcStep(n,dt);qnStep(dt);if(frameN%30===0)nearTick();if(frameN%10===0)cookTick();
     const sa=ph*Math.PI*2;sun.position.set(me.x+Math.cos(sa)*50,Math.max(15,Math.sin(sa)*70+20),me.z+30);sun.target.position.set(me.x,0,me.z);
     updateHover();updateGhost();
   }else{
@@ -2207,7 +2275,7 @@ function frame(){
   renderer.render(scene,camera);
 }
 frame();
-window.__um={qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
+window.__um={buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
 </script>
 </body>
 </html>
