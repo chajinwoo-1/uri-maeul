@@ -250,8 +250,9 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='37';
-const N=48, T=2, HALF=N*T/2;            // 칸 48×48, 한 칸 2m
+const VER='38';
+const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
+const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
 const START_MONEY=500;
 const EYE=1.6, REACH=4.5;
@@ -927,15 +928,15 @@ function buildTick(){if(!W)return;const now=Date.now();scafN++;
     if(it[5]<=now){drawObj(id);npcRecount();syncQNpcs();if(it[4]===me.name){toast(`🏗️ ${CK[it[0]].n} 공사가 끝났어요!`);ding(3)}}
     else if(scafN%2===0)scafLabel(id)}}
 function newVillage(c,host){
-  const items={};let nid=1;const add=(k,x,z,r=0)=>{items[nid++]=[k,x,z,r,host]};
+  const items={};let nid=1;const add=(k,x,z,r=0)=>{items[nid++]=[k,x+OFF,z+OFF,r,host]};
   for(let i=14;i<34;i++){add('road',i,24);if(i!==24)add('road',24,i)}
   for(let i=14;i<34;i+=4){if(i!==24){add('lamp',i,23);add('lamp',23,i,1)}}
   const qid=nid;add('quarry',26,18);add('shop',20,20);add('builder',16,20);
   const r=(()=>{let s=7;return()=>(s=(s*16807)%2147483647)/2147483647})();
-  const used=new Set(Object.values(items).map(a=>a[1]+','+a[2]));
+  const used=new Set(Object.values(items).map(a=>(a[1]-OFF)+','+(a[2]-OFF)));
   for(let i=26;i<31;i++)for(let j=18;j<23;j++)used.add(i+','+j);for(let i=16;i<23;i++)for(let j=20;j<23;j++)used.add(i+','+j);
-  for(let n=0;n<70;n++){const x=Math.floor(r()*N),z=Math.floor(r()*N);if(Math.abs(x-24)<5&&Math.abs(z-24)<5||used.has(x+','+z))continue;if(x>12&&x<36&&z>12&&z<36&&r()<.7)continue;used.add(x+','+z);add(r()<.6?'pine':'tree',x,z)}
-  return{ver:VER,code:c,nid,seq:0,items,rocks:{[qid]:QFULL},qv:4,v:6,host,pl:{[host]:{m:START_MONEY}},made:Date.now()};
+  for(let n=0;n<160;n++){const x=Math.floor(r()*N)-OFF,z=Math.floor(r()*N)-OFF;if(Math.abs(x-24)<5&&Math.abs(z-24)<5||used.has(x+','+z))continue;if(x>12&&x<36&&z>12&&z<36&&r()<.7)continue;used.add(x+','+z);add(r()<.6?'pine':'tree',x,z)}
+  return{ver:VER,code:c,N,nid,seq:0,items,rocks:{[qid]:QFULL},qv:4,v:6,host,pl:{[host]:{m:START_MONEY}},made:Date.now()};
 }
 // 예전 마을(3×3 채석장)을 새 채석장으로 옮기기
 function migrate(){
@@ -1739,7 +1740,7 @@ function aimQNpc(){const gs=Object.values(qnav).filter(a=>a.visible&&Math.hypot(
 // 마을 곳곳에 작은 마을 사람 집 (방장이 한 번만 지어요)
 function ensureNpcs(){if(W.qnv)return;W.qnv=1;const ops=[],qn={},spots=[];let tries=0;
   while(spots.length<7&&tries++<4000){const x=2+Math.floor(Math.random()*(N-8)),z=2+Math.floor(Math.random()*(N-6));
-    if(Math.abs(x-24)<8&&Math.abs(z-24)<8)continue;if(spots.some(p=>Math.abs(p[0]-x)<7&&Math.abs(p[1]-z)<7))continue;
+    if(Math.abs(x-N/2)<8&&Math.abs(z-N/2)<8)continue;if(spots.some(p=>Math.abs(p[0]-x)<7&&Math.abs(p[1]-z)<7))continue;
     if(!canPlace('nhouse',x,z,0))continue;let ok=true;for(let i=-1;i<3&&ok;i++)for(const zz of[z+2,z+3]){if(zz>=N||x+i<0||x+i>=N||occ[zz*N+x+i])ok=false}if(!ok)continue;
     spots.push([x,z]);const id=String(W.nid++);ops.push({o:'add',id,it:['nhouse',x,z,0,W.host,0]});
     qn[id]={nm:QN_NAMES[spots.length-1],c:'#'+NPC_COLORS[spots.length%8].toString(16).padStart(6,'0'),f:Math.floor(Math.random()*4),h:Math.floor(Math.random()*7),s:Math.floor(Math.random()*999)}}
@@ -2013,8 +2014,18 @@ function ensureRiver(){if(W.river)return;W.river=1;const NAT=new Set(['pine','tr
   for(let z=0;z<N;z++)for(let x=N-3;x<N;x++){const k=x===N-3?'plaza':'water';if(canPlace(k,x,z,0))ops.push({o:'add',id:String(W.nid++),it:[k,x,z,0,W.host]})}
   if(ops.length)commit(ops,'🌊 마을 동쪽에 강이 생겼어요. 낚싯대를 들고 가 보세요');saveSoon()}
 function chestBack(id,fid){const st=W.chests&&W.chests[fid];if(!st)return;for(const s of st)giveTo(id,s[0],s[1],s[2])}
-function ensureTown(){ensureRiver();const ops=[];
-  for(const [k,cx,cz] of [['shop',20,20],['builder',16,20],['smith',12,20]]){if(Object.values(W.items).some(i=>i[0]===k))continue;let ok=null;
+function growMap(){const n0=W.N||48;if(n0>=N)return;const o=(N-n0)/2;
+  const riv=new Set();if(W.river)for(const id in W.items){const it=W.items[id];if((it[0]==='water'||it[0]==='plaza')&&!CK[it[0]].fine&&it[1]>=n0-3&&it[1]<n0&&it[4]===W.host)riv.add(id)}
+  for(const id of riv)delete W.items[id];if(riv.size)W.river=0;   // 예전 강은 지우고 새 동쪽 끝에 다시 만들어요
+  for(const id in W.items){const it=W.items[id],c=CK[it[0]];const d=c&&c.fine?o*T:o;it[1]+=d;it[2]+=d}
+  for(const g of W.regrow||[]){g[1]+=o;g[2]+=o}
+  W.N=N;W.grown=n0}
+function growTrees(){if(!W.grown)return;const n0=W.grown,o=(N-n0)/2;delete W.grown;const ops=[];
+  for(let t=0;t<220;t++){const x=Math.floor(Math.random()*N),z=Math.floor(Math.random()*N);if(x>=o-1&&x<o+n0+1&&z>=o-1&&z<o+n0+1)continue;if(x>=N-4)continue;
+    if(canPlace('pine',x,z,0)&&!ops.some(p=>Math.abs(p.it[1]-x)<2&&Math.abs(p.it[2]-z)<2))ops.push({o:'add',id:String(W.nid++),it:[Math.random()<.6?'pine':'tree',x,z,0,W.host]})}
+  commit(ops,'🗺️ 마을 땅이 넓어졌어요! 바깥쪽에 새 숲이 생겼어요');saveSoon()}
+function ensureTown(){ensureRiver();growTrees();const ops=[];
+  for(const [k,cx,cz] of [['shop',20+OFF,20+OFF],['builder',16+OFF,20+OFF],['smith',12+OFF,20+OFF]]){if(Object.values(W.items).some(i=>i[0]===k))continue;let ok=null;
     for(let d=0;d<=14&&!ok;d++)for(let dx=-d;dx<=d&&!ok;dx++)for(let dz=-d;dz<=d&&!ok;dz++){if(Math.max(Math.abs(dx),Math.abs(dz))!==d)continue;if(canPlace(k,cx+dx,cz+dz,0)&&!(Math.abs(cx+dx+1-tileOf(me.x))<3&&Math.abs(cz+dz+1-tileOf(me.z))<3))ok=[cx+dx,cz+dz]}
     if(ok)commit([{o:'add',id:String(W.nid++),it:[k,ok[0],ok[1],0,W.host]}],k==='smith'?'⚒️ 마을에 대장간이 생겼어요':null)}}
 function canGrow(id,nk){const it=W.items[id],c=CK[nk];if(!inRange(c,it[1],it[2],it[3]))return false;const [fw,fd]=foot(c,it[3]),[ow,od]=foot(CK[it[0]],it[3]);
@@ -2069,7 +2080,7 @@ function enterGame(){
   $('rcode').textContent=code;$('backup').classList.toggle('hide',!isHost);
   history.replaceState(null,'','?room='+code);
   me.x=1;me.z=3;me.y=0;me.hp=MAXHP;dead=false;yaw=Math.PI*.75;pitch=-.1;
-  let back=[];if(isHost){back=migrate6();pl(me.name)}
+  let back=[];if(isHost){back=migrate6();growMap();pl(me.name)}
   rebuildAll();if(isHost){migrate();saveSoon()}loadInv(back);renderHearts();renderHunger();handK='~';renderInv();if(isHost){ensureTown();ensureNpcs();grantHome(me.name,MYID)}
   logMsg(isHost?`마을 코드 <b>${code}</b> 를 친구에게 알려 주세요`:'마을에 들어왔어요',true);
   timers.push(setInterval(()=>{const now=Date.now();for(const id in others)if(now-others[id].last>12000)dropOther(id)},3000));
@@ -2275,7 +2286,7 @@ function frame(){
   renderer.render(scene,camera);
 }
 frame();
-window.__um={buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
+window.__um={N,growMap,buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
 </script>
 </body>
 </html>
