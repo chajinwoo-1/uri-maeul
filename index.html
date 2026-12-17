@@ -253,7 +253,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='56';
+const VER='57';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -1649,7 +1649,8 @@ function renderQuest(){const hid=openQn,q=W.qn&&W.qn[hid];if(!q){closeWin();retu
     `<div class="row" style="display:block;line-height:1.7">🏠 <b>${esc(q.nm)}네 집</b>: ${(()=>{const it=W.items[hid],t=it&&NH_TH[nhIdx(it[1],it[2],0)%NH_TH.length];return t?t.ic+' '+t.t:''})()} ${pts>=FRIEND?'· 들어가서 구경할 수 있어요':'· 친해지면 구경할 수 있어요'}</div>`+
     `<div class="row" style="display:block;line-height:1.7">“${esc(P.dt===hid?LOVE_TXT[(qnDay()+(Date.now()/60000|0))%LOVE_TXT.length]:qnGossip(hid,pts))}”</div>`;
   {const done=(P.qd&&P.qd[hid])|0,needQ=qHasQ(hid),ok1=pts>=LOVE,ok2=!needQ||done>=LOVE_Q,other=loveOf(hid);
-    const np=npcPair(hid),npN=np&&W.qn[np]?W.qn[np].nm:'';if(npN&&P.dt!==hid)h+=`<div class="row" style="display:block;line-height:1.7">💑 ${esc(q.nm)}은(는) <b>${esc(npN)}</b>와(과) 사귀는 중이에요${pts>=FRIEND?' · 그래도 마음을 얻으면 몰래 만날 수 있어요 🤫':''}</div>`;
+    {const st=qStory(hid);if(st){const lv=Math.min(3,Math.floor(pts/25));h+=`<div class="row" style="display:block;line-height:1.7">📖 <b>${st.j}</b> · ${esc(st.s[lv])}${lv<3?`<br><span style="color:#888">💗 호감도 ${(lv+1)*25}이 되면 다음 이야기를 들려줘요 (${lv+1}/4)</span>`:'<br><span style="color:#888">✨ 이야기를 다 들었어요 (4/4)</span>'}</div>`}}
+    const np=npcPair(hid),npN=np&&W.qn[np]?W.qn[np].nm:'';if(!np&&P.dt!==hid&&!loveOf(hid))h+=`<div class="row" style="display:block;line-height:1.7">💚 ${esc(q.nm)}은(는) 솔로예요${pts>=FRIEND?' · 마음을 얻으면 사귈 수 있어요':''}</div>`;if(npN&&P.dt!==hid)h+=`<div class="row" style="display:block;line-height:1.7">💑 ${esc(q.nm)}은(는) <b>${esc(npN)}</b>와(과) 사귀는 중이에요${pts>=FRIEND?' · 그래도 마음을 얻으면 몰래 만날 수 있어요 🤫':''}</div>`;
     if(P.dt===hid){const got=P.dg===qnDay();h+=`<div class="row" style="display:block;line-height:1.7;background:#ffe8f0">💕 <b>${esc(q.nm)}</b>와(과) ${npN?'몰래 만나는 중이에요 🤫':'사귀는 중이에요'}<br><span style="color:#555">낮에 가까이 가면 옆으로 따라와요 · 하루에 한 번 선물을 줘요${npN?` · <b style="color:#c0392b">${esc(npN)}에게 들키면 큰일나요!</b>`:''}</span><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="main" data-lv="gift" ${got?'disabled':''}>${got?'🎁 오늘 선물은 받았어요':'🎁 오늘의 선물 받기'}</button><button data-lv="bye">💔 헤어지기</button></div></div>`}
     else if(pts>=FRIEND){h+=`<div class="row" style="display:block;line-height:1.7">💌 사귀려면: ${ok1?'✅':'⬜'} 호감도 ${LOVE} 이상${needQ?` · ${ok2?'✅':'⬜'} 부탁 ${LOVE_Q}번 들어주기 (${done}번)`:''}`+
       `${other&&other!==me.name?`<br><span style="color:#c0392b">${esc(q.nm)}은(는) 이미 ${esc(other)} 님과 사귀고 있어요</span>`:''}${P.dt&&P.dt!==hid?`<br><span style="color:#c0392b">나는 이미 ${esc(W.qn[P.dt]?.nm||'')}와(과) 사귀고 있어요</span>`:''}`+
@@ -1953,19 +1954,39 @@ function attack(mid){const now=performance.now();if(now-lastAtk<420)return;lastA
   const d=isBroken(held())?null:itemDef(heldK());const dmg=d?.dmg||(d&&d.pick!=null?2:1);send('hit',{mid,dmg});if(d&&d.dur)wearHeld(d.sword!=null?1:2);const m=mons[mid];if(m)monHitFx(m);beep(160,70,.1,'square',.07)}
 
 // ---------- 부탁하는 마을 사람 (집 앞에 서 있어요) ----------
-const QN_GEN={순이:1,철수:0,영희:1,만복:0,덕배:0,봉순:1,길동:0,말순:1,복동:0,꽃님:1};
-const QN_NAMES=['순이','철수','영희','만복','덕배','봉순','길동','말순','복동','꽃님'];
+const QN_GEN={순이:1,철수:0,영희:1,만복:0,덕배:0,봉순:1,길동:0,말순:1,복동:0,꽃님:1,미숙:1,춘식:0,옥자:1,용팔:0,금순:1,칠복:0};
+const QN_NAMES=['순이','철수','영희','만복','덕배','봉순','길동','말순','복동','꽃님','미숙','춘식','옥자','용팔','금순','칠복'];
+// 마을 사람마다 직업과 이야기 (친해질수록 다음 이야기를 들려줘요) · solo: 사귀는 사람이 없어요
+const QN_STORY={
+  순이:{j:'📚 책방 아르바이트생',s:['책 냄새가 좋아서 책방에서 일해요.','언젠가 제 이야기로 책을 쓰고 싶어요.','사실 첫 문장은 벌써 써 뒀어요. "우리 마을에는…"','당신이 제 책의 주인공이 되어 줄래요? 농담이에요… 아마도요.']},
+  철수:{j:'🎣 낚시꾼',s:['강에서 제일 큰 메기를 잡는 게 꿈이에요.','어릴 때 아버지랑 낚시하던 강이 바로 여기예요.','아버지가 놓친 전설의 메기가 아직 살아 있대요.','그 메기를 잡으면 아버지 사진 앞에 꼭 보여 드릴 거예요.']},
+  영희:{j:'🌷 꽃 가꾸는 사람',solo:1,s:['마을을 꽃으로 가득 채우고 싶어요.','혼자가 편해요. 꽃은 말없이 들어 주거든요.','가끔은… 같이 꽃을 볼 사람이 있으면 좋겠다 싶기도 해요.','당신이랑 있으면 꽃보다 사람이 더 좋아져요.']},
+  만복:{j:'🍖 동네 요리사',s:['맛있는 거 먹을 때가 제일 행복해요!','언젠가 마을에 제 이름을 건 식당을 낼 거예요.','근데 요리하다 손을 데어서 조금 무서워졌어요…','당신이 맛있다고 해 주면 다시 용기가 나요!']},
+  덕배:{j:'⛏️ 광부',solo:1,s:['채석장에서 돌 캐는 게 제 일이에요.','말수가 적다고 다들 무섭대요. 저 안 무서워요…','에메랄드를 찾으면 고향 엄마한테 보내 드릴 거예요.','당신은 제 말을 끝까지 들어 줘서 좋아요.']},
+  봉순:{j:'🐔 닭 키우는 농부',s:['우리 닭들 이름은 다 있어요. 꼬꼬, 삐약이, 대장…','대장이가 자꾸 옆집 마당에 가서 큰일이에요.','사실 대장이는 할머니가 주신 마지막 선물이에요.','대장이가 당신을 좋아하네요. 저도… 그래요.']},
+  길동:{j:'🗺️ 떠돌이 모험가',s:['여기저기 떠돌다 이 마을에 정착했어요.','밤에 나오는 몬스터를 다 무찌르는 게 목표예요.','예전엔 지켜야 할 사람을 못 지킨 적이 있어요…','이번엔 이 마을을, 그리고 당신을 꼭 지킬게요.']},
+  말순:{j:'🧶 뜨개질 할머니 손녀',solo:1,s:['할머니한테 뜨개질을 배우고 있어요.','실이 모자라서 거미줄을 모으고 있어요. 무섭지만요!','할머니 생신 선물로 목도리를 뜨는 중이에요.','다 뜨면 당신 것도 하나 떠 줄게요. 비밀이에요!']},
+  복동:{j:'🐶 강아지 훈련사',solo:1,s:['우리 강아지 뭉치는 천재예요!','뭉치가 뼈를 숨겨 둔 곳을 저도 몰라요.','사실 뭉치는 비 오는 날 길에서 데려왔어요.','당신도 뭉치처럼 제 가족 같아요.']},
+  꽃님:{j:'🎨 화가 지망생',s:['마을 풍경을 그리고 있어요.','제 그림을 사 주는 사람은 아직 없어요…','그래도 매일 하나씩 그려요. 언젠가는 알아주겠죠?','당신 얼굴을 그려 봤어요. 보여 줄까요?']},
+  미숙:{j:'☕ 카페 단골 손님',solo:1,s:['카페에서 커피 마시는 게 하루의 시작이에요.','도시에서 일하다 지쳐서 이 마을로 왔어요.','여기서는 처음으로 아침이 기다려져요.','그 이유 중에 당신도 있어요. 정말이에요.']},
+  춘식:{j:'🔨 목수',s:['마을 집 절반은 제가 고쳤어요!','원목만 있으면 뭐든 만들 수 있어요.','사실 제일 만들고 싶은 건 우리 가족이 살 집이에요.','당신 집도 언제든 고쳐 줄게요. 공짜로!']},
+  옥자:{j:'🍞 빵집 반죽 담당',s:['새벽마다 반죽을 해요. 졸려요…','제 빵을 먹고 웃는 사람들 얼굴이 좋아요.','몰래 새 빵을 개발 중이에요. 사과 크림빵!','첫 번째 맛보기는 당신이에요.']},
+  용팔:{j:'🥊 동네 힘센 사람',solo:1,s:['무거운 건 저한테 맡겨요!','힘만 세다고 놀림받았어요. 저도 섬세하다고요.','사실 꽃꽂이를 배우고 싶어요. 비밀이에요!','당신은 안 웃어서 좋아요. 진짜로.']},
+  금순:{j:'💰 마을 은행 직원 지망생',solo:1,s:['돈 계산은 자신 있어요!','언젠가 빌딩 은행에서 일하는 게 꿈이에요.','어릴 때 가난해서 돈 모으는 법을 혼자 배웠어요.','당신 통장은 제가 평생 관리해 줄게요. …청혼 아니에요!']},
+  칠복:{j:'🎵 기타 치는 청년',solo:1,s:['밤마다 기타를 쳐요. 시끄러웠다면 미안해요!','언젠가 광장에서 공연하는 게 꿈이에요.','노래를 하나 만들었는데 아직 제목이 없어요.','제목은 당신 이름으로 할까 봐요.']},
+};
+const qStory=hid=>W.qn&&W.qn[hid]?QN_STORY[W.qn[hid].nm]:null;
 // 부탁: k 를 n 개 가져다주면 m 원
 const FRIEND=40,LOVE=90,LOVE_Q=3;   // 호감도 90 + 부탁 3번이면 고백할 수 있어요
 const LOVE_TXT=['오늘도 보러 와 줬네요! 기다리고 있었어요 💕','같이 마을 한 바퀴 걸을래요?','당신이 지은 집, 정말 멋져요.','밤에는 몬스터 조심해요… 걱정돼요.','오늘 뭐 했어요? 다 듣고 싶어요!','당신이랑 있으면 시간이 빨리 가요.'];
 function npcPair(hid){if(!W||!W.qn)return null;const ids=Object.keys(W.qn).sort(),key=code+ids.join();
   if(npcPair.k!==key){const m={},used=new Set();for(const a of ids){if(used.has(a))continue;used.add(a);
-      for(const b of ids){if(used.has(b)||!QN_GEN[W.qn[a].nm]===!QN_GEN[W.qn[b].nm])continue;if(qMix(code+a+'♥'+b)%2===0){m[a]=b;m[b]=a;used.add(b);break}}}
+      if(QN_STORY[W.qn[a].nm]?.solo)continue;const cand=ids.filter(b=>!used.has(b)&&!QN_STORY[W.qn[b].nm]?.solo&&!QN_GEN[W.qn[a].nm]!==!QN_GEN[W.qn[b].nm]);if(cand.length){const b=cand[qMix(code+a+'♥')%cand.length];m[a]=b;m[b]=a;used.add(b)}}
     npcPair.k=key;npcPair.m=m}return npcPair.m[hid]||null}
 const myLove=()=>{const P=W&&W.pl[me.name];return P&&P.dt&&W.qn&&W.qn[P.dt]?P.dt:null};
 const loveOf=hid=>{for(const n in (W.pl||{}))if(W.pl[n].dt===hid)return n;return null};   // 호감도 40이 되면 집에 들어갈 수 있어요
 const qMix=t=>{let h=qHash(t);h^=h>>>15;h=Math.imul(h,0x2c1b3c6d)>>>0;h^=h>>>12;h=Math.imul(h,0x297a2d39)>>>0;h^=h>>>15;return h>>>0};
-const qHasQ=hid=>qMix(hid+'quest')%5<3;   // 부탁이 있는 사람은 다섯 중 셋쯤
+const qHasQ=hid=>true;   // 모두 부탁이 있어요
 const LIKE_POOL=['apple','bread','f1','cpork','cbeef','cchicken','cmutton','carrot','bpotato','o2','o3','wood','wheat'];
 const qLikes=hid=>{const h=qMix(hid+'like'),a=LIKE_POOL[h%LIKE_POOL.length];let b=LIKE_POOL[(h>>>7)%LIKE_POOL.length];if(b===a)b=LIKE_POOL[(h%LIKE_POOL.length+1)%LIKE_POOL.length];return[a,b]};
 const qaOf=(name,hid)=>((W.pl[name]||{}).qa||{})[hid]|0;
@@ -1978,6 +1999,8 @@ const QUESTS=[
   {k:'apple',n:4,m:150,t:'사과 파이를 만들 거예요.'},{k:'string',n:4,m:200,t:'거미줄로 실을 자을 거예요. 무섭지만…'},{k:'bone',n:4,m:200,t:'우리 강아지 간식으로 뼈가 필요해요.'},
   {k:'f3',n:1,m:260,t:'강의 메기를 꼭 보고 싶어요.'},{k:'o3',n:2,m:900,t:'결혼반지를 만들 금이 필요해요!'},{k:'cchicken',n:3,m:220,t:'닭고기 구이 3개만 부탁해요.'},
   {k:'flesh',n:5,m:150,t:'썩은 살… 연구에 쓸 거예요. 묻지 말아 줘요.'},{k:'bread',n:3,m:200,t:'빵 3개만 나눠 줄 수 있나요?'},{k:'f2',n:2,m:160,t:'잉어를 연못에 풀어 주고 싶어요.'},
+  {k:'o1',n:6,m:260,t:'구리로 풍향계를 만들고 싶어요.'},{k:'wood',n:20,m:380,t:'겨울 땔감을 미리 모아 두고 싶어요.'},{k:'cmutton',n:2,m:240,t:'양고기 구이로 생일상을 차릴 거예요!'},
+  {k:'potato',n:6,m:170,t:'감자를 심을 씨감자가 필요해요.'},{k:'o4',n:1,m:1500,t:'에메랄드를 찾으면 평생 은혜를 갚을게요!'},{k:'apple',n:8,m:280,t:'마을 잔치에 쓸 사과가 많이 필요해요.'},
 ];
 const qHash=s=>{let h=7;for(const ch of s)h=(h*31+ch.charCodeAt(0))>>>0;return h};
 const questFor=(name,hid,done)=>QUESTS[qHash(name+'|'+hid+'|'+done)%QUESTS.length];
@@ -2083,13 +2106,13 @@ function qnStep(dt){if(!W)return;const doors={};
   for(const hid in qnav)qnDoor[hid]=!!doors[hid]}   // 사람이 드나들면 문이 열려요
 function aimQNpc(){const gs=Object.values(qnav).filter(a=>a.visible&&Math.hypot(a.position.x-me.x,a.position.z-me.z)<6);if(!gs.length)return null;ray.setFromCamera(CENTER,camera);ray.far=4.5;const h=ray.intersectObjects(gs.concat(nearWalls()),true)[0];ray.far=Infinity;return h&&h.object.userData.qn||null}
 // 마을 곳곳에 작은 마을 사람 집 (방장이 한 번만 지어요)
-function ensureNpcs(){if(W.qnv)return;W.qnv=1;const ops=[],qn={},spots=[];let tries=0;
-  while(spots.length<7&&tries++<4000){const x=2+Math.floor(Math.random()*(N-8)),z=2+Math.floor(Math.random()*(N-6));
-    if(Math.abs(x-N/2)<16&&Math.abs(z-N/2)<16)continue;if(spots.some(p=>Math.abs(p[0]-x)<7&&Math.abs(p[1]-z)<7))continue;
+function ensureNpcs(){if((W.qnv|0)>=2)return;const first=!W.qnv;W.qnv=2;const ops=[],qn=Object.assign({},W.qn||{}),used=new Set(Object.values(qn).map(q=>q.nm)),names=QN_NAMES.filter(n=>!used.has(n)),spots=Object.keys(qn).map(id=>W.items[id]?[W.items[id][1],W.items[id][2]]:null).filter(Boolean),want=Math.min(14,spots.length+names.length);let tries=0,added=0;
+  while(spots.length<want&&tries++<6000){const x=2+Math.floor(Math.random()*(N-8)),z=2+Math.floor(Math.random()*(N-6));
+    if(Math.abs(x-N/2)<16&&Math.abs(z-N/2)<16)continue;if(spots.some(p=>Math.abs(p[0]-x)<6&&Math.abs(p[1]-z)<6))continue;
     if(!canPlace('nhouse',x,z,0))continue;let ok=true;for(let i=-1;i<3&&ok;i++)for(const zz of[z+2,z+3]){if(zz>=N||x+i<0||x+i>=N||occ[zz*N+x+i])ok=false}if(!ok)continue;
     spots.push([x,z]);const id=String(W.nid++);ops.push({o:'add',id,it:['nhouse',x,z,0,W.host,0]});
-    qn[id]={nm:QN_NAMES[spots.length-1],c:'#'+NPC_COLORS[spots.length%8].toString(16).padStart(6,'0'),f:Math.floor(Math.random()*4),h:Math.floor(Math.random()*7),s:Math.floor(Math.random()*999)}}
-  ops.push({o:'qn',v:qn});commit(ops,'🏡 마을 곳곳에 마을 사람들이 이사 왔어요! ❗ 표시가 있는 사람에게 말을 걸어 봐요')}
+    qn[id]={nm:names[added++],c:'#'+NPC_COLORS[spots.length%8].toString(16).padStart(6,'0'),f:Math.floor(Math.random()*4),h:Math.floor(Math.random()*7),s:Math.floor(Math.random()*999)}}
+  if(!added&&!first){saveSoon();return}ops.push({o:'qn',v:qn});commit(ops,first?'🏡 마을 곳곳에 마을 사람들이 이사 왔어요! ❗ 표시가 있는 사람에게 말을 걸어 봐요':`🏡 새 이웃 ${added}명이 이사 왔어요! 말을 걸어 이야기를 들어 봐요`)}
 // ---------- 떨어진 물건 (밟으면 주워요) ----------
 const dropObjs={};const pickWait={};
 function addDrop(id,k,n,x,y,z){if(dropObjs[id])return;const d=itemDef(k);if(!d)return;const g=new THREE.Group();
