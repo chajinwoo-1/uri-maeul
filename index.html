@@ -253,7 +253,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='48';
+const VER='49';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -633,7 +633,8 @@ const CLERK_TXT={pub:'🍺 오른쪽 클릭: 한잔하기',shop:'🛒 오른쪽 
 const USE_ALL={well:1,fountain:1,play:1,statue:1,lighthouse:1,clock:1,office:1,school:1};
 function clerk(g,o,kind,col){
   const z=-o.hd+1.5,ms=[bx(g,2.6,1,.6,MT('planks',0x9a7050),0,0,z),bx(g,2.8,.08,.8,MT('marble'),0,1,z)];
-  const av=avatar(col,null,1,null,(o.W*7|0)%4,HAIRS[(o.W*3|0)%HAIRS.length],5);av.position.set(0,0,z-.85);g.add(av);av.traverse(m=>{if(m.isMesh)ms.push(m)});
+  const sd=[...kind].reduce((a,c)=>Math.imul(a,31)+c.charCodeAt(0)|0,97)>>>0,gen=(sd>>>5)%2,A=[col,null,1,null,sd%4,HAIRS[(sd>>>3)%HAIRS.length],sd%997,'',gen,npcLook(sd,gen)];
+  const av=avatar(...A);av.userData.args=A;av.position.set(0,0,z-.85);g.add(av);g.userData.clerkAv=av;av.traverse(m=>{if(m.isMesh)ms.push(m)});
   g.userData.use={kind,meshes:ms};
   const sg=label(CLERK_TXT[kind]||'📜 오른쪽 클릭: 건물 의뢰','rgba(255,255,255,.92)','#2f6e3d',384);sg.material.depthTest=true;sg.scale.multiplyScalar(.6);sg.position.set(0,2.45,z);g.add(sg);
 }
@@ -1052,7 +1053,12 @@ const capG=(r,l)=>{const k='c'+r+','+l;return CGC[k]||(CGC[k]=new THREE.CapsuleG
 const cylG=(a,b,h)=>{const k='y'+a+','+b+','+h;return CGC[k]||(CGC[k]=new THREE.CylinderGeometry(a,b,h,18))};
 function mm(g,geo,c,x,y,z,sx=1,sy=1,sz=1,sh=true){const m=new THREE.Mesh(geo,CM(c));m.position.set(x,y,z);m.scale.set(sx,sy,sz);m.castShadow=sh;m.receiveShadow=true;g.add(m);return m}
 const SKIN=0xffdcc4;
-function face(g,look,hair,seed=0,gen=0){const H=hair,dk=0x2a1f1a,Z=.335,Y=1.15;
+// NPC 생김새 고르기: 피부색·머리 모양·안경·수염·주근깨·옷·키
+const SKINS=[0xffdcc4,0xf5c9a6,0xe8b48c,0xc98f66,0xffe8da,0x9a6a48];
+function npcLook(sd,gen){let x=(sd>>>0)||1;const r=()=>{x=(Math.imul(x,1103515245)+12345)>>>0;return(x>>>8)/16777216},pk=a=>a[Math.floor(r()*a.length)];
+  const sh=pk(['cl_ts_w','cl_ts_r','cl_ts_b','cl_ts_p','cl_hd_y','cl_hd_g','cl_hd_k','cl_st','cl_suit','','','']),pa=pk(['cl_pt_j','cl_pt_k','cl_pt_c','cl_pt_s','cl_pt_g','','']),ht=r()<.3?pk(['cl_ht_c','cl_ht_n','cl_ht_s','cl_ht_b']):'';
+  return{sk:pk(SKINS),hs:Math.floor(r()*(gen===1?5:6)),gl:r()<.25,mu:gen===0&&r()<.25,fr:r()<.2,sc:.9+r()*.16,wr:[sh,pa,ht].join(',')}}
+function face(g,look,hair,seed=0,gen=0,o=null){const H=hair,dk=0x2a1f1a,Z=.335,Y=1.15;
   // 눈
   const eye=(x,r,sy)=>{mm(g,sphG(r),dk,x,Y,Z,1,sy,.45,false);mm(g,sphG(r*.38),0xffffff,x+r*.35,Y+r*.45,Z+.02,1,1,.5,false)};
   if(look===1){eye(-.12,.064,1.35);eye(.12,.064,1.35);for(const x of[-.12,.12])for(const d of[-1,0,1])mm(g,capG(.008,.03),dk,x+d*.035+(x<0?-.02:.02),Y+.095,Z-.005,1,1,1,false).rotation.z=d*.5+(x<0?.3:-.3)}   // 예쁜: 큰 눈·속눈썹
@@ -1064,21 +1070,29 @@ function face(g,look,hair,seed=0,gen=0){const H=hair,dk=0x2a1f1a,Z=.335,Y=1.15;
   // 입
   const mo=new THREE.Mesh(new THREE.TorusGeometry(.04,.011,6,12,Math.PI),CM(look===1?0xd8324a:0x7a3a2a));mo.position.set(0,1.045,Z+.01);mo.rotation.z=Math.PI;g.add(mo);
   if(look===3)mm(g,sphG(.03),0xff6f8a,.015,1.01,Z+.005,1,.8,.5,false);   // 메롱
-  // 머리카락: 뒤통수를 덮는 공 + 앞머리
-  mm(g,sphG(.378),H,0,1.21,-.05,1.04,.98,1);
-  for(const [x,y,r] of[[-.2,1.4,.12],[-.07,1.43,.12],[.07,1.43,.12],[.2,1.4,.12]])mm(g,sphG(r),H,x,y,.2,1,.75,.8);
-  if(gen===1){   // 여자: 긴 머리 + 묶은 머리나 리본
-    mm(g,capG(.2,.28),H,0,.98,-.2,1.2,1,.7);
-    if(seed%3===0){for(const x of[-.37,.37])mm(g,capG(.09,.2),H,x,1.05,-.05)}   // 양갈래
-    else if(seed%3===1){mm(g,sphG(.13),H,0,1.5,-.22)}   // 똥머리
-    if(seed%2||look===1){for(const x of[-.08,.08])mm(g,sphG(.07),0xff6fa0,.2+x,1.52,.05,1.2,.8,.6);mm(g,sphG(.04),0xff4f8a,.2,1.52,.06)}}   // 리본
-  else{   // 남자: 짧은 머리 + 삐침 머리
-    mm(g,sphG(.06),H,.05,1.58,.02,.6,1.6,.6).rotation.z=-.4;
-    if(look===2)mm(g,sphG(.16),H,.14,1.47,.14,1.2,.6,.8)}   // 옆으로 넘긴 앞머리
+  // 머리 모양 (여자 0 긴머리 1 양갈래 2 똥머리 3 단발 4 포니테일 / 남자 0 짧은머리 1 삐죽머리 2 까까머리 3 바가지 4 대머리 5 가르마)
+  const hs=o&&o.hs!=null?o.hs:gen===1?[1,2,0][seed%3]:look===2?5:0,bald=gen===0&&hs===4;
+  if(bald)mm(g,sphG(.37),H,0,1.1,-.06,1.06,.62,1);else mm(g,sphG(.378),H,0,1.21,-.05,1.04,gen===0&&hs===2?.94:.98,1);
+  if(gen===0&&hs===3){for(let i=0;i<6;i++){const x=-.27+i*.108;mm(g,sphG(.11),H,x,1.33,.2-Math.abs(x)*.25,1,.8,.8)}}   // 바가지 앞머리
+  else if(!(gen===0&&(hs===2||hs===4)))for(const [x,y,r] of[[-.2,1.4,.12],[-.07,1.43,.12],[.07,1.43,.12],[.2,1.4,.12]])mm(g,sphG(r),H,x,y,.2,1,.75,.8);
+  if(gen===1){
+    if(hs===3){for(const x of[-.32,.32])mm(g,sphG(.16),H,x,1.08,-.02,.7,1.25,1);mm(g,sphG(.3),H,0,1.05,-.17,1.15,.9,.8)}   // 단발
+    else if(hs===4){const p=mm(g,capG(.1,.34),H,0,1.12,-.44);p.rotation.x=.35;mm(g,sphG(.06),0xff6fa0,0,1.36,-.38)}   // 포니테일
+    else mm(g,capG(.2,.28),H,0,.98,-.2,1.2,1,.7);   // 긴 머리
+    if(hs===1){for(const x of[-.37,.37])mm(g,capG(.09,.2),H,x,1.05,-.05)}   // 양갈래
+    else if(hs===2){mm(g,sphG(.13),H,0,1.5,-.22)}   // 똥머리
+    if(hs!==4&&(seed%2||look===1)){for(const x of[-.08,.08])mm(g,sphG(.07),0xff6fa0,.2+x,1.52,.05,1.2,.8,.6);mm(g,sphG(.04),0xff4f8a,.2,1.52,.06)}}   // 리본
+  else{
+    if(hs===0)mm(g,sphG(.06),H,.05,1.58,.02,.6,1.6,.6).rotation.z=-.4;   // 삐침 머리
+    if(hs===1)for(const [x,z,a] of[[-.18,0,.5],[-.06,.05,.15],[.07,.04,-.15],[.18,-.02,-.5],[0,-.15,0]]){const c=mm(g,new THREE.ConeGeometry(.08,.2,6),H,x,1.6,z);c.rotation.z=a}   // 삐죽머리
+    if(hs===5)mm(g,sphG(.16),H,.14,1.47,.14,1.2,.6,.8)}   // 옆으로 넘긴 앞머리
+  if(o&&o.gl){for(const x of[-.12,.12]){const t=new THREE.Mesh(new THREE.TorusGeometry(.075,.012,6,16),CM(0x333333));t.position.set(x,Y,Z+.03);g.add(t)}mm(g,capG(.01,.06),0x333333,0,Y+.01,Z+.03).rotation.z=Math.PI/2}   // 안경
+  if(o&&o.mu)for(const x of[-.05,.05])mm(g,sphG(.045),H,x,1.08,Z+.01,1.4,.55,.5,false).rotation.z=x<0?.3:-.3;   // 콧수염
+  if(o&&o.fr)for(const x of[-.2,.2])for(const [dx,dy] of[[-.03,0],[.02,.02],[.03,-.02]])mm(g,sphG(.011),0xb0704a,x+dx,1.09+dy,.31,1,1,.4,false);   // 주근깨
 }
-function avatar(color,name,sc=1,held=null,look=0,hair=null,seed=0,wr='',gen=-1){
-  const g=new THREE.Group(),c0=new THREE.Color(color).getHex();if(gen!==0&&gen!==1)gen=((seed|0)+(look|0))%2;
-  const ww=String(wr||'').split(','),Sd=clOf(ww[0],'s'),Pd=clOf(ww[1],'p'),Hd=clOf(ww[2],'h'),c=Sd?Sd.col:c0,pc=Pd?Pd.col:0x2d3a5a,SK=SKIN;
+function avatar(color,name,sc=1,held=null,look=0,hair=null,seed=0,wr='',gen=-1,o=null){
+  const g=new THREE.Group(),c0=new THREE.Color(color).getHex();if(gen!==0&&gen!==1)gen=((seed|0)+(look|0))%2;if(o&&!wr)wr=o.wr;if(o&&o.sc)sc*=o.sc;
+  const ww=String(wr||'').split(','),Sd=clOf(ww[0],'s'),Pd=clOf(ww[1],'p'),Hd=clOf(ww[2],'h'),c=Sd?Sd.col:c0,pc=Pd?Pd.col:0x2d3a5a,SK=o&&o.sk||SKIN;
   const skirt=gen===1&&!Pd;   // 여자는 기본으로 치마를 입어요
   const leg=x=>{const p=new THREE.Group();p.position.set(x,.36,0);
     if(Pd&&Pd.x.brief){mm(p,capG(.075,.16),SK,0,-.17,0);mm(p,cylG(.095,.095,Pd.x.small?.06:.12),pc,0,Pd.x.small?-.02:-.05,0)}
@@ -1092,7 +1106,7 @@ function avatar(color,name,sc=1,held=null,look=0,hair=null,seed=0,wr='',gen=-1){
   const L=leg(-.1),R=leg(.1),AL=arm(-.27),AR=arm(.27);
   mm(g,capG(.2,.16),Sd&&Sd.x.bikini?SK:c,0,.56,0,1,1,.85);   // 몸
   if(skirt)mm(g,cylG(.17,.28,.2),new THREE.Color(c).multiplyScalar(.78).getHex(),0,.38,0);
-  mm(g,sphG(.36),SK,0,1.18,0,1.05,.95,1);   // 머리
+  mm(g,sphG(.36),SK,0,1.18,0,1.05,.95,1);   // 머리 (피부색)
   if(Sd){const X=Sd.x;if(X.stripe){mm(g,cylG(.205,.205,.05),X.stripe,0,.5,0,1,1,.85);mm(g,cylG(.205,.205,.05),X.stripe,0,.62,0,1,1,.85);mm(g,cylG(.17,.17,.04),X.stripe,0,.74,0,1,1,.85)}
     if(X.hood){mm(g,sphG(.14),new THREE.Color(c).multiplyScalar(.8).getHex(),0,.86,-.13,1.6,.7,.8);for(const x of[-.06,.06])mm(g,capG(.012,.1),0xffffff,x,.68,.17)}
     if(X.suit){mm(g,sphG(.1),0xffffff,0,.66,.15,.7,1.4,.25);mm(g,capG(.025,.16),0xc0392b,0,.66,.175)}
@@ -1100,7 +1114,7 @@ function avatar(color,name,sc=1,held=null,look=0,hair=null,seed=0,wr='',gen=-1){
     if(X.camo){for(const [x,y,z,cc] of[[-.12,.5,.15,0x3a4424],[.1,.66,.16,0x7a6a42],[.05,.45,.16,0x3a4424],[-.08,.72,.13,0x7a6a42],[.18,.55,-.08,0x3a4424],[-.16,.6,-.1,0x7a6a42],[0,.5,-.17,0x3a4424]])mm(g,sphG(.045),cc,x,y,z,1.5,1,.5,false);mm(g,cylG(.21,.21,.04),0x3a3020,0,.4,0,1,1,.85)}   // 얼룩무늬·허리띠
     if(X.swim){mm(g,cylG(.06,.06,.12),SK,-.12,.8,0,1,1,.6);mm(g,cylG(.06,.06,.12),SK,.12,.8,0,1,1,.6)}
     if(X.bikini){for(const x of[-.08,.08])mm(g,sphG(.075),c,x,.69,.14,1.1,.9,.55);mm(g,cylG(.205,.205,.035),c,0,.69,0,1,1,.85)}}
-  face(g,look|0,hair??new THREE.Color(c0).multiplyScalar(.45).getHex(),seed|0,gen);
+  face(g,look|0,hair??new THREE.Color(c0).multiplyScalar(.45).getHex(),seed|0,gen,o);
   if(Hd){const X=Hd.x,hc=Hd.col;
     if(X.cap){mm(g,sphG(.39,Math.PI*.46),hc,0,1.2,0,1.05,1,1.02);mm(g,cylG(.2,.2,.025),hc,0,1.38,.3,1,1,1.1)}
     else if(X.straw){mm(g,cylG(.58,.58,.03),hc,0,1.42,0);mm(g,cylG(.28,.3,.18),hc,0,1.52,0);mm(g,cylG(.305,.305,.05),0xc0392b,0,1.45,0)}
@@ -1204,7 +1218,7 @@ function npcRecount(){
   if(!W)return;let homes=0;for(const id in W.items)if(CK[W.items[id][0]]?.home&&isDone(W.items[id]))homes++;
   const tiles=walkTiles();const want=tiles.length<2?0:Math.min(24,homes);
   while(npcs.length>want){scene.remove(npcs.pop().av)}
-  while(npcs.length<want){const t=tiles[Math.floor(Math.random()*tiles.length)];npcs.push({av:avatar('#'+NPC_COLORS[npcs.length%8].toString(16).padStart(6,'0'),null,.85,null,Math.floor(Math.random()*4),HAIRS[Math.floor(Math.random()*HAIRS.length)],Math.floor(Math.random()*999)),from:t,to:t,t:1,ox:(Math.random()-.5),oz:(Math.random()-.5),sp:.6+Math.random()*.4})}
+  while(npcs.length<want){const t=tiles[Math.floor(Math.random()*tiles.length)];const sd=Math.floor(Math.random()*1e9),gn=sd%2;npcs.push({av:avatar('#'+NPC_COLORS[npcs.length%8].toString(16).padStart(6,'0'),null,.85,null,Math.floor(Math.random()*4),HAIRS[Math.floor(Math.random()*HAIRS.length)],sd%999,'',gn,npcLook(sd,gn)),from:t,to:t,t:1,ox:(Math.random()-.5),oz:(Math.random()-.5),sp:.6+Math.random()*.4})}
 }
 function npcStep(n,dt){
   if(sunS()<-.02){n.av.visible=false;return}n.av.visible=true;
@@ -1595,7 +1609,33 @@ const USE_TXT={pub:'🍺 오른쪽 클릭(F): 술집',ranch:'🐄 오른쪽 클�
 const SVC_T={pub:'🍺 술집',ranch:'🐄 목장',well:'🪣 우물',bakery:'🥐 빵집 오븐',cafe:'☕ 카페',library:'📚 도서관',hospital:'🏥 병원',fountain:'⛲ 분수',play:'🛝 놀이터',statue:'🟨 황금 블록 광장',lighthouse:'🗼 등대',clock:'🕰️ 시계탑',office:'🏢 빌딩',school:'🏫 학교'};
 const buff={};const buffOn=k=>(buff[k]||0)>Date.now();
 const BUFF_IC={tipsy:'🍺 알딸딸',spd:'☕ 빠른 걸음',mine:'📖 캐기 요령',luck:'🍀 행운'};
-function openUse(u){if(u==='florist'){shopTab=1;openWin('shop');return}
+// 영업시간 (게임 시각: 해 뜰 때 오전 6시, 해 질 때 오후 6시 · 게임 1시간 = 50초)
+const HOURS={shop:[8,20],builder:[9,18],smith:[8,18],florist:[9,19],bakery:[7,19],cafe:[8,22],library:[9,18],pub:[17,2],office:[9,18],school:[9,15]};
+const gameHour=()=>(6+dayPh()*24)%24;
+const hourTxt=h=>{h=((h%24)+24)%24;return h<12?`오전 ${h||12}시`:`오후 ${h-12||12}시`};
+const isOpen=k=>{const H=HOURS[k];if(!H)return true;const h=gameHour();return H[0]<H[1]?h>=H[0]&&h<H[1]:h>=H[0]||h<H[1]};
+const hoursTxt=k=>HOURS[k]?`${hourTxt(HOURS[k][0])}~${hourTxt(HOURS[k][1])}`:'';
+const staff={};
+function staffHome(id){const hs=Object.keys(W.items).filter(i=>W.items[i][0]==='nhouse'&&objs[i]&&objs[i].userData.inner);
+  if(hs.length){const h=hs[qMix(id)%hs.length],I=objs[h].userData.inner;return I.localToWorld(new THREE.Vector3(((qMix(id+'x')%5)-2)*.5,0,2.4))}
+  const g=objs[id];const a=(qMix(id)%360)*Math.PI/180;return new THREE.Vector3(clamp(g.position.x+Math.cos(a)*25,-HALF+3,HALF-3),0,clamp(g.position.z+Math.sin(a)*25,-HALF+3,HALF-3))}
+function staffGo(id,I,out){const ca=I.userData.clerkAv,S=staff[id];if(S.w)scene.remove(S.w);const w=avatar(...ca.userData.args);
+  const hd=I.userData.hall?I.userData.hall.hd:2.9,inP=I.localToWorld(new THREE.Vector3(0,0,ca.position.z+1.2)),dP=I.localToWorld(new THREE.Vector3(0,0,hd+.9)),hP=staffHome(id);
+  S.pts=out?[inP,dP,hP]:[hP,dP,inP];S.inner=out?[1,0]:[0,1];S.i=1;S.t=0;S.w=w;S.out=out;S.st=out?'leaving':'coming';w.position.copy(S.pts[0]);
+  if(out)bubble(w,['오늘도 수고했어요!','이제 집에 가요~','내일 또 만나요!'][qMix(id+gameHour())%3]);setTimeout(()=>{if(w.userData.bub){w.remove(w.userData.bub);w.userData.bub=null}},3500)}
+function staffTick(dt){if(!W)return;
+  if(frameN%30===0)for(const id in objs){const I=objs[id].userData.inner;if(!I||!I.userData.clerkAv)continue;const k=W.items[id]&&W.items[id][0];if(!HOURS[k])continue;
+    const ca=I.userData.clerkAv,op=isOpen(k)&&!objs[id].userData.scaf;let S=staff[id];if(!S||S.I!==I){if(S&&S.w)scene.remove(S.w);S=staff[id]={st:op?'in':'home',I};ca.visible=op;continue}
+    if(!op&&S.st==='in'){ca.visible=false;staffGo(id,I,true)}else if(op&&S.st==='home')staffGo(id,I,false)}
+  for(const id in staff){const S=staff[id];if(!objs[id]){if(S.w)scene.remove(S.w);delete staff[id];continue}if(!S.w)continue;
+    const w=S.w,P=S.pts[S.i],straight=S.out?S.i===1:S.i===2;S.t+=dt;let dx=P.x-w.position.x,dz=P.z-w.position.z,d=Math.hypot(dx,dz);
+    if(straight){if(!doorOpen[id]){doorOpen[id]=true;S.dO=1}const st=Math.min(d,2*dt);if(d>.01){w.position.x+=dx/d*st;w.position.z+=dz/d*st;w.rotation.y=Math.atan2(dx,dz)}}
+    else{qnWalk(w,P,2.2*dt);if(w.userData.face!=null)w.rotation.y=w.userData.face}
+    animWalk(w,true,dt);d=Math.hypot(P.x-w.position.x,P.z-w.position.z);
+    if(d<.35||S.t>80){if(S.t>80)w.position.copy(P);S.t=0;   // 다음 지점으로 (오래 막히면 순간이동)
+      if(straight&&S.dO)setTimeout(()=>{if(S.dO){doorOpen[id]=false;S.dO=0}},900);   // 문을 지나면 닫아요
+      S.i++;if(S.i>=S.pts.length){scene.remove(w);S.w=null;if(S.out)S.st='home';else{S.st='in';S.I.userData.clerkAv.visible=isOpen(W.items[id][0])}}}}}
+function openUse(u){{const k=W.items[lastUseId]&&W.items[lastUseId][0];if(HOURS[k]&&!isOpen(k)){toast(`🔒 ${CK[k].n}은(는) 지금 문을 닫았어요 · 영업시간 ${hoursTxt(k)} (지금 ${hourTxt(Math.floor(gameHour()))})`);return}}if(u==='florist'){shopTab=1;openWin('shop');return}
   if(u==='barn'){const it=W.items[lastUseId];if(!it||it[4]!==me.name){toast('🛖 다른 사람의 헛간 창고예요');return}openChestId=lastUseId;openWin('chest');return}
   openWin(u)}
 const chestCap=id=>W.items[id]&&W.items[id][0]==='barn'?54:27;
@@ -1615,7 +1655,7 @@ function renderSvc(k){$('shoptitle').textContent=SVC_T[k];$('shoptabs').innerHTM
   else if(k==='play')h=row('🛝','놀이터','놀이터 안에서는 점프가 아주 높아져요. 친구랑 뛰어 놀아요!','');
   else if(k==='statue')h=row('✨','황금 블록 광장','광장 가까이에 있으면 배가 고파도 4초마다 체력이 1씩 차요','');
   else if(k==='lighthouse')h=row('🗼','등대','등대 둘레 28m 안에는 밤에 몬스터가 생기지 않아요','');
-  else if(k==='clock'){const ph=dayPh(),day=ph<.5,left=Math.ceil((day?.5-ph:1-ph)*DAY/1000);h=row(day?'☀️':'🌙',`지금은 ${day?'낮':'밤'}이에요`,`${day?'밤':'아침'}까지 ${Math.floor(left/60)}분 ${left%60}초 남았어요`,'')}
+  else if(k==='clock'){const ph=dayPh(),day=ph<.5,left=Math.ceil((day?.5-ph:1-ph)*DAY/1000);h=row(day?'☀️':'🌙',`지금은 ${hourTxt(Math.floor(gameHour()))}, ${day?'낮':'밤'}이에요`,`${day?'밤':'아침'}까지 ${Math.floor(left/60)}분 ${left%60}초 남았어요`,'')}
   else if(k==='office'){const l=svcLeft('work',3),busy=workEnd>Date.now();h=row('💼','아르바이트',busy?`서류 정리하는 중… ${Math.ceil((workEnd-Date.now())/1000)}초`:`8초 동안 일하고 🪙 120원 받기 · 오늘 남은 ${Math.max(0,l)}번`,`<button class="main" data-svc="work" ${l>0&&!busy?'':'disabled'}>${l>0?(busy?'일하는 중…':'일하기'):'내일 또 와요'}</button>`)}
   else if(k==='school'){const l=svcLeft('school',5);if(!quiz)newQuiz();h=row('✏️',l>0?`문제: <b>${quiz.q}</b>`:'오늘 수업은 끝났어요',l>0?`맞히면 🪙 40원 · 오늘 남은 ${l}문제`:'내일 또 와요','')+(l>0?`<div style="display:flex;gap:8px;justify-content:center;margin-top:8px">${quiz.ch.map(c=>`<button class="main" data-quiz="${c}">${c}</button>`).join('')}</div>`:'')}
   $('shoplist').innerHTML=h}
@@ -1835,7 +1875,7 @@ const qReward=(q,done)=>Math.round(q.m*(1+Math.min(done,10)*.05));
 const qnav={};   // 집 id -> 아바타
 function syncQNpcs(){if(!W)return;const want=new Set();
   for(const hid in (W.qn||{})){const g=objs[hid],it=W.items[hid];if(!g||!it||!g.userData.inner||g.userData.scaf)continue;want.add(hid);const q=W.qn[hid];
-    if(!qnav[hid]){const av=avatar(q.c,(qHasQ(hid)?'❗ ':'')+q.nm,1,null,q.f,HAIRS[q.h%HAIRS.length],q.s,'',QN_GEN[q.nm]??-1);av.userData.tagTxt=(qHasQ(hid)?'❗ ':'')+q.nm;av.traverse(m=>{if(m.isMesh)m.userData.qn=hid});
+    if(!qnav[hid]){const gq=QN_GEN[q.nm]??((q.s|0)%2);const av=avatar(q.c,(qHasQ(hid)?'❗ ':'')+q.nm,1,null,q.f,HAIRS[q.h%HAIRS.length],q.s,'',gq,npcLook(qMix(q.nm+':'+q.s),gq));av.userData.tagTxt=(qHasQ(hid)?'❗ ':'')+q.nm;av.traverse(m=>{if(m.isMesh)m.userData.qn=hid});
       const tg=av.userData.tag;if(tg){tg.material.depthTest=true;tg.renderOrder=0}qnav[hid]=av}   // 이름표는 벽에 가려져요
     const I=g.userData.inner,u=qnav[hid].userData;const p=I.localToWorld(new THREE.Vector3(.9,0,2.75)),dp=I.localToWorld(new THREE.Vector3(0,0,2.15)),ip=I.localToWorld(new THREE.Vector3(0,0,.5));
     if(!u.home){u.st=qnIn(hid)?'in':'out';qnav[hid].position.copy(u.st==='in'?ip:p);qnav[hid].visible=true}u.home=p.clone();u.door=dp;u.inside=ip;u.ry0=-(it[3]|0)*Math.PI/2;u.ndoor=I.userData.ndoor}
@@ -2372,7 +2412,7 @@ function dayLight(){
   const night=1-L;winMat.emissiveIntensity=night*1.1;winGlass.emissiveIntensity=night*.5;lampMat.emissiveIntensity=.3+night*2.5;
   for(const c of clouds)c.material.color.setScalar(.25+L*.75);
   const lbl=L>.6?'☀️ 낮':night>.6?'🌙 밤 · 몬스터 조심':(ph>.25&&ph<.75)?'🌇 해질녘':'🌅 새벽';
-  if($('clock').textContent!==lbl)$('clock').textContent=lbl;
+  {const t=lbl+' · '+hourTxt(Math.floor(gameHour()));if($('clock').textContent!==t)$('clock').textContent=t}
   return ph;
 }
 function showAim(text,prog,bad){const ui=$('mineui');if(!text){ui.classList.add('hide');return}$('minename').textContent=text;ui.classList.toggle('no',!!bad);ui.querySelector('.mbar').style.display=prog!=null?'':'none';$('minefill').style.width=(prog!=null?Math.min(100,prog*100):0)+'%';ui.classList.remove('hide')}
@@ -2454,7 +2494,8 @@ function frame(){
       else if(!toolK&&frameN%6===0&&aimTree()){showAim.last=hd&&hd.axe!=null?(isBroken(held())?'🪓 도끼가 부서졌어요. ⚒️ 대장간에서 고쳐 주세요':`🌳 나무 · 왼쪽 꾹: 도끼로 베기 (${Math.ceil(TREE_HP/hd.pw)}번)`):'🌳 나무 · 🪓 도끼를 들어야 벨 수 있어요'}
       else if(taking){const it=W.items[taking.id];aimText=it?`${CK[it[0]].ic} ${CK[it[0]].n} 가방에 넣는 중…`:null;aimProg=taking.prog}
       else if(frameN%6===0){const u=!winKind&&aimUse();const dr=!u&&!winKind&&castFirst(doorList());
-        showAim.last=u?(USE_TXT[u]||'💰 오른쪽 클릭(F): 팔기'):dr&&dr.object.userData.door?'🚪 오른쪽 클릭(F): 문 열기·닫기':null;
+        {const k=u&&W.items[lastUseId]&&W.items[lastUseId][0];if(u&&HOURS[k]&&!isOpen(k)){showAim.last=`🔒 ${CK[k].n} · 영업 끝 (영업시간 ${hoursTxt(k)})`}else
+        showAim.last=u?(USE_TXT[u]||'💰 오른쪽 클릭(F): 팔기')+(HOURS[k]?` · ${hoursTxt(k)}`:''):dr&&dr.object.userData.door?'🚪 오른쪽 클릭(F): 문 열기·닫기':null}
         if(!showAim.last&&!winKind){const op=aimPlayer();if(op&&others[op])showAim.last=`🍑 ${others[op].name} · 왼쪽 클릭: 엉덩이 찰싹!`}
         if(!showAim.last&&!winKind){const qh=aimQNpc();if(qh&&W.qn[qh])showAim.last=`💬 ${W.qn[qh].nm} · 오른쪽 클릭(F): 말 걸기${qHasQ(qh)?' (❗ 부탁 있음)':''} · 🎁 선물`}
         if(!showAim.last&&!toolK&&!winKind){const fid=aimTake();if(fid&&W.items[fid]){const fk=W.items[fid][0];
@@ -2484,6 +2525,7 @@ function frame(){
     // 친구들
     const k=1-Math.exp(-dt*12);
     for(const id in others){const o=others[id];o.x+=(o.tx-o.x)*k;o.z+=(o.tz-o.z)*k;o.y+=((o.ty||0)-o.y)*k;let d=o.tr-o.ry;d=Math.atan2(Math.sin(d),Math.cos(d));o.ry+=d*k;o.av.position.set(o.x,o.y,o.z);o.av.rotation.y=o.ry;animWalk(o.av,o.mv,dt);if(o.mi)swingArm(o.av,dt);spankAnim(o.av)}
+    staffTick(dt);
     // 몬스터
     const km=1-Math.exp(-dt*8);
     for(const id in mons){const m=mons[id],av=m.av;const px=av.position.x,pz=av.position.z;av.position.x+=(m.tx-px)*km;av.position.z+=(m.tz-pz)*km;
@@ -2499,7 +2541,7 @@ function frame(){
   renderer.render(scene,camera);
 }
 frame();
-window.__um={avatar,wearStr,mountPv,spank,spankFx,aimPlayer,get others(){return others},growSpot,get sleeping(){return sleeping},sleepNow,wakeUp,sleepers,get sleepSt(){return sleepSt},N,growMap,buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
+window.__um={avatar,staff,isOpen,gameHour,wearStr,mountPv,spank,spankFx,aimPlayer,get others(){return others},growSpot,get sleeping(){return sleeping},sleepNow,wakeUp,sleepers,get sleepSt(){return sleepSt},N,growMap,buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
 </script>
 </body>
 </html>
