@@ -253,7 +253,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='47';
+const VER='48';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -431,9 +431,14 @@ ITEMS.wood={n:'원목',ic:'🪵',stack:64,sell:6,col:0x8a6040};
 const CLOTHES=[['ts_w','흰 티셔츠','s',0xf4f4f4,300],['ts_r','빨간 티셔츠','s',0xd63a3a,300],['ts_b','파란 티셔츠','s',0x2f6fd6,300],['ts_p','분홍 티셔츠','s',0xf29ac0,300],
   ['hd_y','노란 후드티','s',0xf2c230,700,{hood:1}],['hd_g','초록 후드티','s',0x3fa34d,700,{hood:1}],['hd_k','회색 후드티','s',0x8a8f98,700,{hood:1}],['st','줄무늬 티셔츠','s',0xffffff,900,{stripe:0x2b5fb0}],['suit','검은 정장','s',0x22252b,2500,{suit:1}],
   ['pt_j','청바지','p',0x3a5a9a,300],['pt_k','검은 바지','p',0x1e1e22,300],['pt_c','베이지 면바지','p',0xc8b08a,400],['pt_s','빨간 반바지','p',0xd63a3a,500,{short:1}],['pt_g','초록 반바지','p',0x4a8a3a,500,{short:1}],
-  ['ht_c','빨간 야구모자','h',0xd63a3a,600,{cap:1}],['ht_n','파란 야구모자','h',0x2f5fb0,600,{cap:1}],['ht_s','밀짚모자','h',0xe8cf7a,800,{straw:1}],['ht_b','털모자','h',0x3f6fd0,700,{beanie:1}],['ht_k','황금 왕관','h',0xf5c518,8000,{crown:1}]];
+  ['ht_c','빨간 야구모자','h',0xd63a3a,600,{cap:1}],['ht_n','파란 야구모자','h',0x2f5fb0,600,{cap:1}],['ht_s','밀짚모자','h',0xe8cf7a,800,{straw:1}],['ht_b','털모자','h',0x3f6fd0,700,{beanie:1}],['ht_k','황금 왕관','h',0xf5c518,8000,{crown:1}],
+  ['po_s','경찰복','s',0x1f3a6e,1500,{police:1,ic:'👮'}],['po_p','경찰 바지','p',0x1a2c50,800,{ic:'👮'}],['po_h','경찰 모자','h',0x1f3a6e,900,{pcap:1,ic:'👮'}],
+  ['ar_s','군복','s',0x5a6b3a,1500,{camo:1,ic:'🪖'}],['ar_p','군복 바지','p',0x5a6b3a,800,{camo:1,ic:'🪖'}],['ar_h','철모','h',0x4a5a32,900,{helmet:1,ic:'🪖'}],
+  ['sw_s','원피스 수영복','s',0x2f6fd6,1000,{swim:1,ic:'🩱'}],['sw_r','빨간 원피스 수영복','s',0xe0405a,1000,{swim:1,ic:'🩱'}],['sw_p','수영 반바지','p',0x2fb0c8,700,{brief:1,ic:'🩳'}],
+  ['bk_s','비키니 (위)','s',0xff6fa0,1000,{bikini:1,ic:'👙'}],['bk_p','비키니 (아래)','p',0xff6fa0,700,{brief:1,small:1,ic:'👙'}],['bk_y','노란 비키니 (위)','s',0xf2c230,1000,{bikini:1,ic:'👙'}],['bk_q','노란 비키니 (아래)','p',0xf2c230,700,{brief:1,small:1,ic:'👙'}],
+  ['sw_h','수영모','h',0xf4f4f4,500,{scap:1,ic:'🥽'}]];
 const CL_IC={s:'👕',p:'👖',h:'🧢'},CL_SLOT={s:'윗옷',p:'바지',h:'모자'};
-CLOTHES.forEach(([k,n,sl,c,p,x])=>ITEMS['cl_'+k]={n,ic:CL_IC[sl],stack:1,cloth:sl,col:c,price:p,x:x||{}});
+CLOTHES.forEach(([k,n,sl,c,p,x])=>ITEMS['cl_'+k]={n,ic:(x&&x.ic)||CL_IC[sl],stack:1,cloth:sl,col:c,price:p,x:x||{}});
 const CLOTH_K=CLOTHES.map(c=>'cl_'+c[0]);
 const clOf=(k,sl)=>{const d=ITEMS[k];return d&&d.cloth===sl?d:null};
 // 농사: 씨앗을 밭에 심으면 시간이 지나 자라요 (secs 초)
@@ -1076,23 +1081,33 @@ function avatar(color,name,sc=1,held=null,look=0,hair=null,seed=0,wr='',gen=-1){
   const ww=String(wr||'').split(','),Sd=clOf(ww[0],'s'),Pd=clOf(ww[1],'p'),Hd=clOf(ww[2],'h'),c=Sd?Sd.col:c0,pc=Pd?Pd.col:0x2d3a5a,SK=SKIN;
   const skirt=gen===1&&!Pd;   // 여자는 기본으로 치마를 입어요
   const leg=x=>{const p=new THREE.Group();p.position.set(x,.36,0);
-    if(Pd&&Pd.x.short){mm(p,capG(.075,.16),SK,0,-.17,0);mm(p,cylG(.1,.1,.14),pc,0,-.06,0)}else mm(p,capG(.08,.16),skirt?SK:pc,0,-.17,0);
+    if(Pd&&Pd.x.brief){mm(p,capG(.075,.16),SK,0,-.17,0);mm(p,cylG(.095,.095,Pd.x.small?.06:.12),pc,0,Pd.x.small?-.02:-.05,0)}
+    else if(Pd&&Pd.x.short){mm(p,capG(.075,.16),SK,0,-.17,0);mm(p,cylG(.1,.1,.14),pc,0,-.06,0)}else mm(p,capG(.08,.16),skirt?SK:pc,0,-.17,0);
+    if(Pd&&Pd.x.camo)for(const [y,a] of[[-.08,.5],[-.2,2.6],[-.28,4.4]])mm(p,sphG(.035),0x3a4424,Math.sin(a)*.075,y,Math.cos(a)*.075,1.4,1,.5,false);
     mm(p,sphG(.1),0x5a3a2a,0,-.31,.03,1,.6,1.3);g.add(p);return p};
-  const arm=x=>{const p=new THREE.Group();p.position.set(x,.78,0);const a=mm(p,capG(.065,.17),c,0,-.13,0);a.rotation.z=x<0?-.12:.12;
+  const arm=x=>{const p=new THREE.Group();p.position.set(x,.78,0);const bare=Sd&&(Sd.x.swim||Sd.x.bikini),a=mm(p,capG(.065,.17),bare?SK:c,0,-.13,0);a.rotation.z=x<0?-.12:.12;
+    if(Sd&&Sd.x.camo)mm(p,sphG(.03),0x3a4424,x<0?-.05:.05,-.1,.03,1.2,1.4,.6,false);
     if(Sd&&Sd.x.stripe)mm(p,cylG(.07,.07,.04),Sd.x.stripe,x<0?.015:-.015,-.16,0);
     mm(p,sphG(.07),SK,x<0?.03:-.03,-.29,0);g.add(p);return p};
   const L=leg(-.1),R=leg(.1),AL=arm(-.27),AR=arm(.27);
-  mm(g,capG(.2,.16),c,0,.56,0,1,1,.85);   // 몸
+  mm(g,capG(.2,.16),Sd&&Sd.x.bikini?SK:c,0,.56,0,1,1,.85);   // 몸
   if(skirt)mm(g,cylG(.17,.28,.2),new THREE.Color(c).multiplyScalar(.78).getHex(),0,.38,0);
   mm(g,sphG(.36),SK,0,1.18,0,1.05,.95,1);   // 머리
   if(Sd){const X=Sd.x;if(X.stripe){mm(g,cylG(.205,.205,.05),X.stripe,0,.5,0,1,1,.85);mm(g,cylG(.205,.205,.05),X.stripe,0,.62,0,1,1,.85);mm(g,cylG(.17,.17,.04),X.stripe,0,.74,0,1,1,.85)}
     if(X.hood){mm(g,sphG(.14),new THREE.Color(c).multiplyScalar(.8).getHex(),0,.86,-.13,1.6,.7,.8);for(const x of[-.06,.06])mm(g,capG(.012,.1),0xffffff,x,.68,.17)}
-    if(X.suit){mm(g,sphG(.1),0xffffff,0,.66,.15,.7,1.4,.25);mm(g,capG(.025,.16),0xc0392b,0,.66,.175)}}
+    if(X.suit){mm(g,sphG(.1),0xffffff,0,.66,.15,.7,1.4,.25);mm(g,capG(.025,.16),0xc0392b,0,.66,.175)}
+    if(X.police){mm(g,sphG(.1),0x8ab4e0,0,.76,.13,.9,.6,.4);mm(g,capG(.022,.14),0x111a33,0,.64,.172);mm(g,sphG(.035),0xf5c518,-.1,.68,.165,1,1.2,.4);for(const x of[-.2,.2])mm(g,cylG(.06,.06,.03),0xf5c518,x,.79,0,1.4,1,1)}   // 배지·어깨
+    if(X.camo){for(const [x,y,z,cc] of[[-.12,.5,.15,0x3a4424],[.1,.66,.16,0x7a6a42],[.05,.45,.16,0x3a4424],[-.08,.72,.13,0x7a6a42],[.18,.55,-.08,0x3a4424],[-.16,.6,-.1,0x7a6a42],[0,.5,-.17,0x3a4424]])mm(g,sphG(.045),cc,x,y,z,1.5,1,.5,false);mm(g,cylG(.21,.21,.04),0x3a3020,0,.4,0,1,1,.85)}   // 얼룩무늬·허리띠
+    if(X.swim){mm(g,cylG(.06,.06,.12),SK,-.12,.8,0,1,1,.6);mm(g,cylG(.06,.06,.12),SK,.12,.8,0,1,1,.6)}
+    if(X.bikini){for(const x of[-.08,.08])mm(g,sphG(.075),c,x,.69,.14,1.1,.9,.55);mm(g,cylG(.205,.205,.035),c,0,.69,0,1,1,.85)}}
   face(g,look|0,hair??new THREE.Color(c0).multiplyScalar(.45).getHex(),seed|0,gen);
   if(Hd){const X=Hd.x,hc=Hd.col;
     if(X.cap){mm(g,sphG(.39,Math.PI*.46),hc,0,1.2,0,1.05,1,1.02);mm(g,cylG(.2,.2,.025),hc,0,1.38,.3,1,1,1.1)}
     else if(X.straw){mm(g,cylG(.58,.58,.03),hc,0,1.42,0);mm(g,cylG(.28,.3,.18),hc,0,1.52,0);mm(g,cylG(.305,.305,.05),0xc0392b,0,1.45,0)}
     else if(X.beanie){mm(g,sphG(.4,Math.PI*.5),hc,0,1.18,0,1.05,1,1.02);mm(g,cylG(.41,.41,.08),0xffffff,0,1.2,0,1.05,1,1.02);mm(g,sphG(.08),0xffffff,0,1.6,0)}
+    else if(X.pcap){mm(g,cylG(.33,.3,.16),hc,0,1.46,0,1.05,1,1.02);mm(g,cylG(.36,.36,.03),hc,0,1.54,0,1.05,1,1.02);mm(g,cylG(.2,.2,.025),0x111a33,0,1.4,.28,1,1,1.1);mm(g,sphG(.045),0xf5c518,0,1.48,.33,1,1.1,.4)}
+    else if(X.helmet){mm(g,sphG(.42,Math.PI*.5),hc,0,1.17,0,1.06,1.02,1.06);mm(g,cylG(.45,.45,.04),hc,0,1.17,0,1.06,1,1.06);for(const [x,z] of[[-.15,.3],[.2,.2],[-.25,-.15]])mm(g,sphG(.05),0x3a4424,x,1.42,z,1.4,.6,1,false)}
+    else if(X.scap){mm(g,sphG(.385,Math.PI*.52),hc,0,1.19,0,1.05,.98,1.02);mm(g,sphG(.06),0x2f6fd6,-.13,1.27,.33,1.3,1,.6);mm(g,sphG(.06),0x2f6fd6,.13,1.27,.33,1.3,1,.6);mm(g,cylG(.01,.01,.14),0x2f6fd6,0,1.27,.35).rotation.z=Math.PI/2}   // 물안경
     else if(X.crown){mm(g,cylG(.2,.2,.1),hc,0,1.58,0);for(let i=0;i<5;i++){const a=i/5*Math.PI*2,sp=mm(g,new THREE.ConeGeometry(.04,.12,6),hc,Math.sin(a)*.18,1.68,Math.cos(a)*.18)}mm(g,sphG(.035),0xd8324a,0,1.58,.2)}}
   g.scale.setScalar(sc);g.userData={L,R,AL,AR,ph:0,hk:null,gen};
   if(held)setAvatarHeld(g,held);
@@ -2484,7 +2499,7 @@ function frame(){
   renderer.render(scene,camera);
 }
 frame();
-window.__um={wearStr,mountPv,spank,spankFx,aimPlayer,get others(){return others},growSpot,get sleeping(){return sleeping},sleepNow,wakeUp,sleepers,get sleepSt(){return sleepSt},N,growMap,buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
+window.__um={avatar,wearStr,mountPv,spank,spankFx,aimPlayer,get others(){return others},growSpot,get sleeping(){return sleeping},sleepNow,wakeUp,sleepers,get sleepSt(){return sleepSt},N,growMap,buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
 </script>
 </body>
 </html>
