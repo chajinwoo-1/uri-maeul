@@ -253,7 +253,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='59';
+const VER='60';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -1316,17 +1316,22 @@ function wdHome(n){wdCache();if(!wdC.homes.length){const t=wdC.tiles[qMix('h'+n.
 function wdGoal(n){wdCache();const a=wdC.tiles;if(!a.length)return null;const slot=Math.floor((Date.now()+(W.toff||0)+n.i*1700)/20000),h=qMix((W.code||'')+':'+n.i+':'+slot),t=a[h%a.length];
   return new THREE.Vector3((t[0]+.5)*T-HALF+((h>>>8)%9-4)*.15,0,(t[1]+.5)*T-HALF+((h>>>12)%9-4)*.15)}
 // 주민 위치는 시계만 보고 정해요 → 모든 사람 화면에서 같은 자리, 같은 때 보이고 사라져요
-const WD_SEG=40000,wdT=()=>Date.now()+(W.toff||0),hourAt=t=>(6+((((t%DAY)+DAY)%DAY)/DAY)*24)%24;
+const WD_SEG=24000,wdT=()=>Date.now()+(W.toff||0),hourAt=t=>(6+((((t%DAY)+DAY)%DAY)/DAY)*24)%24;
 const outAt=(n,t)=>{const h=hourAt(t);return h>=n.lv&&h<n.bk};
 const wdOut=n=>outAt(n,wdT());
 function wdGoalK(n,k){wdCache();const a=wdC.tiles;if(!a.length)return null;const s0=k*WD_SEG-n.i*1700,day=Math.floor(s0/DAY);
-  const an=a[qMix(code+':a'+n.i+':'+day)%a.length],near=a.filter(t=>Math.abs(t[0]-an[0])+Math.abs(t[1]-an[1])<=8),h=qMix(code+':'+n.i+':'+k),t=near[h%near.length];
-  return new THREE.Vector3((t[0]+.5)*T-HALF+((h>>>8)%9-4)*.15,0,(t[1]+.5)*T-HALF+((h>>>12)%9-4)*.15)}
+  const an=a[qMix(code+':a'+n.i+':'+day)%a.length];let ring=a.filter(t=>{const d=Math.abs(t[0]-an[0])+Math.abs(t[1]-an[1]);return d>=3&&d<=9});if(ring.length<3)ring=a;
+  ring=ring.slice().sort((p,q)=>Math.atan2(p[1]-an[1],p[0]-an[0])-Math.atan2(q[1]-an[1],q[0]-an[0])||p[0]-q[0]||p[1]-q[1]);   // 둘레를 빙 돌아요
+  const L=ring.length,t=ring[(qMix(code+':r'+n.i+':'+day)+k*Math.max(1,Math.floor(L*.37)))%L],h=qMix(code+':'+n.i+':'+k);
+  return new THREE.Vector3((t[0]+.5)*T-HALF+((h>>>8)%5-2)*.15,0,(t[1]+.5)*T-HALF+((h>>>12)%5-2)*.15)}
+// 길을 이어 붙여요 (끝이 막힌 곳이면 갈 수 있는 마지막 칸에서 멈춰요)
+function segPts(A,B,force){const p=findPath(A,B)||[];const C=v=>Math.floor(v+HALF);const pts=[A,...p];if(force||cellFree(C(B.x),C(B.z))||!p.length)pts.push(B);return pts}
+function segLen(pts){const cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z));return cum}
+function segAt(S,d){let i=1;while(i<S.cum.length-1&&S.cum[i]<d)i++;const p0=S.pts[i-1],p1=S.pts[i]||p0,sl=S.cum[i]-S.cum[i-1]||1,f=Math.min(1,Math.max(0,(d-S.cum[i-1])/sl));return{x:p0.x+(p1.x-p0.x)*f,z:p0.z+(p1.z-p0.z)*f,fa:Math.atan2(p1.x-p0.x,p1.z-p0.z)}}
 function wdSeg(n,k){if(n.seg&&n.seg.k===k&&Date.now()-n.seg.made<60000)return n.seg;const s0=k*WD_SEG-n.i*1700,o1=outAt(n,s0),o0=outAt(n,s0-WD_SEG);
   const seg={k,s0,made:Date.now(),mode:o1?'walk':o0?'gohome':'home',pts:null};
   if(o1||o0){const A=o0?wdGoalK(n,k-1):wdHome(n),B=o1?wdGoalK(n,k):wdHome(n);
-    if(A&&B){const pts=[A,...(findPath(A,B)||[]),B],cum=[0];for(let i=1;i<pts.length;i++)cum.push(cum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z));
-      seg.pts=pts;seg.cum=cum;seg.len=cum[cum.length-1];seg.sp=Math.max(1.3,seg.len/(WD_SEG/1000-6))}}
+    if(A&&B){const pts=segPts(A,B),cum=segLen(pts);seg.pts=pts;seg.cum=cum;seg.len=cum[cum.length-1];seg.sp=Math.max(1.1,seg.len/(WD_SEG/1000-3))}}
   return n.seg=seg}
 function wdHide(n){n.av.visible=false;if(n.av.userData.bub){n.av.remove(n.av.userData.bub);n.av.userData.bub=null}}
 function npcStep(n,dt){const now=Date.now(),t=wdT(),k=Math.floor((t+n.i*1700)/WD_SEG),S=wdSeg(n,k);
@@ -1664,16 +1669,18 @@ function renderQuest(){const hid=openQn,q=W.qn&&W.qn[hid];if(!q){closeWin();retu
   $('shoptitle').textContent=`💬 ${q.nm} (${QN_GEN[q.nm]?'👧':'👦'} ${FACES[q.f]} 사람)${P.dt===hid?' 💕':''}`;$('shoptabs').innerHTML='';
   const lk=qLikes(hid).map(k=>itemDef(k)).filter(Boolean),hd=itemDef(heldK()),canGift=hd&&!(hd.dur);
   let h=`<div class="row" style="display:block;line-height:1.7">호감도 ${heartsTxt(pts)} <b>${pts}</b>/100 · ${pts>=FRIEND?'🏠 집에 놀러 갈 수 있어요':`💗 ${FRIEND}이 되면 집에 들어갈 수 있어요`}`+
-    `<br><span style="color:#555">${pts>=10?`좋아하는 것: ${lk.map(d=>d.ic+' '+esc(d.n)).join(', ')}`:'좋아하는 것: ??? (조금 더 친해지면 알려 줘요)'}</span></div>`+
+    `<br><span style="color:#555">${pts>=10?`좋아하는 것: ${lk.map(d=>d.ic+' '+esc(d.n)).join(', ')} (주면 💗 +20, 다른 선물은 +3)`:'좋아하는 것: ??? (조금 더 친해지면 알려 줘요)'}</span></div>`+
     `<div class="row" style="display:block;line-height:1.7">🏠 <b>${esc(q.nm)}네 집</b>: ${(()=>{const it=W.items[hid],t=it&&NH_TH[nhIdx(it[1],it[2],0)%NH_TH.length];return t?t.ic+' '+t.t:''})()} ${pts>=FRIEND?'· 들어가서 구경할 수 있어요':'· 친해지면 구경할 수 있어요'}</div>`+
     `<div class="row" style="display:block;line-height:1.7">“${esc(P.dt===hid?LOVE_TXT[(qnDay()+(Date.now()/60000|0))%LOVE_TXT.length]:qnGossip(hid,pts))}”</div>`;
   {const done=(P.qd&&P.qd[hid])|0,needQ=qHasQ(hid),ok1=pts>=LOVE,ok2=!needQ||done>=LOVE_Q,other=loveOf(hid);
     {const st=qStory(hid);if(st){const lv=Math.min(3,Math.floor(pts/25));h+=`<div class="row" style="display:block;line-height:1.7">📖 <b>${st.j}</b> · ${esc(st.s[lv])}${lv<3?`<br><span style="color:#888">💗 호감도 ${(lv+1)*25}이 되면 다음 이야기를 들려줘요 (${lv+1}/4)</span>`:'<br><span style="color:#888">✨ 이야기를 다 들었어요 (4/4)</span>'}</div>`}}
-    const np=npcPair(hid),npN=np&&W.qn[np]?W.qn[np].nm:'';if(!np&&P.dt!==hid&&!loveOf(hid))h+=`<div class="row" style="display:block;line-height:1.7">💚 ${esc(q.nm)}은(는) 솔로예요${pts>=FRIEND?' · 마음을 얻으면 사귈 수 있어요':''}</div>`;if(npN&&P.dt!==hid)h+=`<div class="row" style="display:block;line-height:1.7">💑 ${esc(q.nm)}은(는) <b>${esc(npN)}</b>와(과) 사귀는 중이에요${pts>=FRIEND?' · 그래도 마음을 얻으면 몰래 만날 수 있어요 🤫':''}</div>`;
+    const np=npcPair(hid),npN=np&&W.qn[np]?W.qn[np].nm:'';if(!np&&P.dt!==hid&&!loveOf(hid))h+=`<div class="row" style="display:block;line-height:1.7">💚 ${esc(q.nm)}은(는) 솔로예요${pts>=FRIEND?' · 마음을 얻으면 사귈 수 있어요':''}</div>`;const cheat=np&&npcCheat(hid);if(npN&&P.dt!==hid&&P.dt2!==hid)h+=`<div class="row" style="display:block;line-height:1.7">💑 ${esc(q.nm)}은(는) <b>${esc(npN)}</b>와(과) 사귀는 중이에요${pts>=FRIEND?(cheat?' · 그런데 요즘 마음이 흔들린대요… 🤫':' · 한눈팔지 않는 사람이에요'):''}</div>`;
+    if(P.dt2===hid){const got=P.dg2===qnDay();h+=`<div class="row" style="display:block;line-height:1.7;background:#f3e6ff">🤫 <b>${esc(q.nm)}</b>와(과) 몰래 바람피우는 중이에요<br><span style="color:#555">하루에 한 번 선물을 줘요 · <b style="color:#c0392b">내 애인 ${esc(W.qn[P.dt]?.nm||'')}${npN?` · ${esc(npN)}`:''}에게 들키면 큰일나요!</b></span><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="main" data-lv="gift" ${got?'disabled':''}>${got?'🎁 오늘 선물은 받았어요':'🎁 오늘의 선물 받기'}</button><button data-lv="bye">💔 헤어지기</button></div></div>`}
+    else 
     if(P.dt===hid){const got=P.dg===qnDay();h+=`<div class="row" style="display:block;line-height:1.7;background:#ffe8f0">💕 <b>${esc(q.nm)}</b>와(과) ${npN?'몰래 만나는 중이에요 🤫':'사귀는 중이에요'}<br><span style="color:#555">낮에 가까이 가면 옆으로 따라와요 · 하루에 한 번 선물을 줘요${npN?` · <b style="color:#c0392b">${esc(npN)}에게 들키면 큰일나요!</b>`:''}</span><div style="display:flex;gap:8px;justify-content:flex-end;margin-top:6px"><button class="main" data-lv="gift" ${got?'disabled':''}>${got?'🎁 오늘 선물은 받았어요':'🎁 오늘의 선물 받기'}</button><button data-lv="bye">💔 헤어지기</button></div></div>`}
     else if(pts>=FRIEND){h+=`<div class="row" style="display:block;line-height:1.7">💌 사귀려면: ${ok1?'✅':'⬜'} 호감도 ${LOVE} 이상${needQ?` · ${ok2?'✅':'⬜'} 부탁 ${LOVE_Q}번 들어주기 (${done}번)`:''}`+
-      `${other&&other!==me.name?`<br><span style="color:#c0392b">${esc(q.nm)}은(는) 이미 ${esc(other)} 님과 사귀고 있어요</span>`:''}${P.dt&&P.dt!==hid?`<br><span style="color:#c0392b">나는 이미 ${esc(W.qn[P.dt]?.nm||'')}와(과) 사귀고 있어요</span>`:''}`+
-      `<div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="main" data-lv="go" ${ok1&&ok2&&!other&&!P.dt?'':'disabled'}>${npN?'🤫 몰래 고백하기':'💌 고백하기'}</button></div></div>`}}
+      `${other&&other!==me.name?`<br><span style="color:#c0392b">${esc(q.nm)}은(는) 이미 ${esc(other)} 님과 사귀고 있어요</span>`:''}${P.dt&&P.dt!==hid?(P.dt2?`<br><span style="color:#c0392b">이미 애인도 있고, 몰래 만나는 사람도 있어요</span>`:`<br><span style="color:#8e44ad">나는 ${esc(W.qn[P.dt]?.nm||'')}와(과) 사귀는 중… 몰래 바람을 피울 수도 있어요 🤫</span>`):''}${np&&!cheat?`<br><span style="color:#c0392b">${esc(q.nm)}은(는) ${esc(npN)}만 좋아해서 고백을 안 받아 줘요</span>`:''}`+
+      `<div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="main" data-lv="go" ${ok1&&ok2&&!other&&!P.dt2&&(!np||cheat)?'':'disabled'}>${P.dt?'🤫 바람피우기 (몰래 고백)':npN?'🤫 몰래 고백하기':'💌 고백하기'}</button></div></div>`}}
   if(qHasQ(hid)){const done=(P.qd&&P.qd[hid])|0,Q=questFor(me.name,hid,done),d=itemDef(Q.k),have=invCount(Q.k),rw=qReward(Q,done);
     h+=`<div class="row" style="display:block;line-height:1.7">❗ 부탁: “${esc(Q.t)}”<br>${d.ic} <b>${esc(d.n)} ${Q.n}개</b>를 가져다줄래요? <span style="color:${have>=Q.n?'#2e8b57':'#c0392b'}">(가진 것 ${have}개)</span><br>보상: 🪙 <b>${won(rw)}</b> · 💗 +5${done?` · 지금까지 ${done}번 도와줬어요`:''}</div>`}
   h+=`<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:8px;flex-wrap:wrap"><button class="main" data-gift="1" ${canGift?'':'disabled'}>${canGift?`🎁 ${hd.ic} ${esc(hd.n)} 선물하기`:'🎁 선물할 물건을 손에 들어요'}</button>`;
@@ -2008,15 +2015,16 @@ function npcPair(hid){if(!W||!W.qn)return null;const ids=Object.keys(W.qn).sort(
   if(npcPair.k!==key){const m={},used=new Set();for(const a of ids){if(used.has(a))continue;used.add(a);
       if(QN_STORY[W.qn[a].nm]?.solo)continue;const cand=ids.filter(b=>!used.has(b)&&!QN_STORY[W.qn[b].nm]?.solo&&!QN_GEN[W.qn[a].nm]!==!QN_GEN[W.qn[b].nm]);if(cand.length){const b=cand[qMix(code+a+'♥')%cand.length];m[a]=b;m[b]=a;used.add(b)}}
     npcPair.k=key;npcPair.m=m}return npcPair.m[hid]||null}
+function npcCheat(hid){npcPair(hid);const m=npcPair.m||{},ids=Object.keys(m).sort((a,b)=>qMix(code+a+'c')-qMix(code+b+'c'));const n=1+qMix(code+'cc')%2;return ids.slice(0,n).includes(hid)}
 const myLove=()=>{const P=W&&W.pl[me.name];return P&&P.dt&&W.qn&&W.qn[P.dt]?P.dt:null};
-const loveOf=hid=>{for(const n in (W.pl||{}))if(W.pl[n].dt===hid)return n;return null};   // 호감도 40이 되면 집에 들어갈 수 있어요
+const loveOf=hid=>{for(const n in (W.pl||{}))if(W.pl[n].dt===hid||W.pl[n].dt2===hid)return n;return null};   // 호감도 40이 되면 집에 들어갈 수 있어요
 const qMix=t=>{let h=qHash(t);h^=h>>>15;h=Math.imul(h,0x2c1b3c6d)>>>0;h^=h>>>12;h=Math.imul(h,0x297a2d39)>>>0;h^=h>>>15;return h>>>0};
 const qHasQ=hid=>true;   // 모두 부탁이 있어요
 const LIKE_POOL=['cake','pancake','cheese','apple','bread','f1','cpork','cbeef','cchicken','cmutton','carrot','bpotato','o2','o3','wood','wheat'];
 const qLikes=hid=>{const h=qMix(hid+'like'),a=LIKE_POOL[h%LIKE_POOL.length];let b=LIKE_POOL[(h>>>7)%LIKE_POOL.length];if(b===a)b=LIKE_POOL[(h%LIKE_POOL.length+1)%LIKE_POOL.length];return[a,b]};
 const qaOf=(name,hid)=>((W.pl[name]||{}).qa||{})[hid]|0;
 const heartsTxt=p=>'💗'.repeat(Math.floor(p/20))+'🤍'.repeat(5-Math.floor(p/20));
-function giftPts(hid,k){const d=itemDef(k);if(!d)return 0;if(qLikes(hid).includes(k))return 12;if(d.raw&&d.food)return -2;if(k==='o0'||k==='dirt')return -1;return d.dur?6:4}
+function giftPts(hid,k){const d=itemDef(k);if(!d)return 0;if(qLikes(hid).includes(k))return 20;if(d.raw&&d.food)return -2;if(k==='o0'||k==='dirt')return -1;return d.dur?5:3}   // 좋아하는 것은 다른 선물보다 훨씬 많이 올라요
 const QUESTS=[
   {k:'wood',n:10,m:200,t:'지붕을 고치려는데 원목이 모자라요.'},{k:'o0',n:15,m:180,t:'담장을 쌓을 돌이 필요해요.'},{k:'o2',n:4,m:550,t:'냄비를 만들 철이 있으면 좋겠어요.'},
   {k:'f1',n:3,m:120,t:'붕어찜이 먹고 싶어요!'},{k:'cpork',n:2,m:200,t:'잔치에 쓸 구운 돼지고기를 구해 줘요.'},{k:'cbeef',n:2,m:260,t:'스테이크가 너무 먹고 싶어요…'},
@@ -2062,6 +2070,17 @@ function qnGossip(hid,pts){const hs=Object.keys(W.qn||{}).filter(h=>h!==hid).sor
 const QN_SLOT=25000;   // 25초마다 할 일을 새로 정해요
 // 사람마다 조금씩 다른 때에 집에 들어가고 나와요
 const qnNight=hid=>sunS()<-.02+(qHash(hid+'n')%5)*.025;
+const sunAtT=t=>Math.sin(((((t%DAY)+DAY)%DAY)/DAY)*Math.PI*2);
+const qnInAt=(hid,t)=>sunAtT(t)<-.02+(qHash(hid+'n')%5)*.025||qMix(hid+'d'+Math.floor(t/DAY))%10===0||qMix(hid+':'+Math.floor(t/QN_SLOT))%12===0;
+// 이번 25초 동안 갈 곳 (집 안이면 null)
+function qnGoalAt(hid,slot){const t=slot*QN_SLOT;if(qnInAt(hid,t))return null;const u=qnav[hid].userData,h=qMix(hid+':'+slot),mode=h%10,hs=Object.keys(qnav).sort();
+  if(mode>=3&&mode<6){wdCache();const a=wdC.tiles;if(a.length){const tl=a[(h>>>4)%a.length];return{p:new THREE.Vector3((tl[0]+.5)*T-HALF,0,(tl[1]+.5)*T-HALF)}}}
+  if(mode>=6&&mode<9){const ang=((h>>>4)%360)*Math.PI/180,d=5+((h>>>12)%10);return{p:u.home.clone().add(new THREE.Vector3(Math.cos(ang)*d,0,Math.sin(ang)*d))}}
+  if(mode<2&&hs.length>1){let o=hs[(h>>>4)%hs.length];if(o===hid)o=hs[((h>>>4)+1)%hs.length];const ou=qnav[o]&&qnav[o].userData;if(ou&&ou.home){const a=((h>>>8)%8)*Math.PI/4;return{p:ou.home.clone().add(new THREE.Vector3(Math.cos(a)*1.3,0,Math.sin(a)*1.3)),vis:o}}}
+  return{p:u.home.clone().add(new THREE.Vector3(((h>>>6)%7-3)*.9,0,((h>>>10)%7-3)*.9))}}
+function qnSeg(hid,u,slot){if(u.seg&&u.seg.slot===slot&&Date.now()-u.seg.made<60000)return u.seg;const G1=qnGoalAt(hid,slot),G0=qnGoalAt(hid,slot-1);
+  let pts;if(!G1&&!G0)pts=[u.inside];else if(!G1)pts=[...segPts(G0.p,u.door,1),u.inside];else if(!G0)pts=[u.inside,u.door,...segPts(u.door,G1.p).slice(1)];else pts=segPts(G0.p,G1.p);
+  const cum=segLen(pts),len=cum[cum.length-1];return u.seg={slot,made:Date.now(),pts,cum,len,sp:Math.max(1.2,len/(QN_SLOT/1000-4)),in1:!G1,in0:!G0,vis:G1&&G1.vis}}
 const qnDay=()=>Math.floor((Date.now()+(W.toff||0))/DAY);
 // 집에 있고 싶은 때: 밤, 오늘은 집에서 쉬는 날(4일에 1번쯤), 잠깐 들어가 쉬는 때
 const qnIn=hid=>{if(qnNight(hid))return true;if(qMix(hid+'d'+qnDay())%10===0)return true;const slot=Math.floor((Date.now()+(W.toff||0))/QN_SLOT);return qMix(hid+':'+slot)%12===0};   // 가끔만 집에서 쉬어요
@@ -2110,21 +2129,14 @@ function qnWalk(av,P,sp){const u=av.userData;let dx=P.x-av.position.x,dz=P.z-av.
 function qnStep(dt){if(!W)return;const doors={};
   for(const hid in qnav){const av=qnav[hid],u=av.userData;if(!u.home)continue;let moving=false;
     const pd=Math.hypot(av.position.x-me.x,av.position.z-me.z);if(u.tag)u.tag.visible=pd<16&&av.visible;   // 멀면 이름표 안 보여요
-    if(u.st==='in'){av.visible=true;if(!qnIn(hid)&&qnMorning(hid)&&pd>2.5){u.st='exit'}}
-    if(u.st==='exit'){doors[hid]=1;const dx=u.door.x-av.position.x,dz=u.door.z-av.position.z,d=Math.hypot(dx,dz);   // 집 안에서 문으로 걸어 나와요
-      if(d<.15)u.st='out';else{const st=Math.min(1.1*dt,d);av.position.x+=dx/d*st;av.position.z+=dz/d*st;u.face=Math.atan2(dx,dz);moving=true}}
-    else if(u.st==='enter'){doors[hid]=1;const dx=u.inside.x-av.position.x,dz=u.inside.z-av.position.z,d=Math.hypot(dx,dz);   // 문을 지나 집 안으로
-      if(d<.15){u.st='in'}else{const st=Math.min(1.1*dt,d);av.position.x+=dx/d*st;av.position.z+=dz/d*st;u.face=Math.atan2(dx,dz);moving=true}}
-    else if(u.st==='in'){}
-    else{const night=qnIn(hid),talk=pd<3.2;
-      if(night&&Math.hypot(u.door.x-av.position.x,u.door.z-av.position.z)<.4){u.st='enter'}
-      else if(!talk){let G=night?u.door:qnGoal(hid,av);
-        if(u.det){if(Math.hypot(u.det.x-av.position.x,u.det.z-av.position.z)<.3||(u.detT-=dt)<0)u.det=null;else G=u.det}
-        const r=qnWalk(av,G,(night?1.8:1.3)*dt);if(r>0){moving=true;u.stuck=0}
-        else if(r<0){u.stuck=(u.stuck||0)+dt;
-          if(u.stuck>.6&&!u.det){const sd=(qHash(hid+Math.floor(Date.now()/3000))%2?1:-1),fx=Math.sin(u.face||0),fz=Math.cos(u.face||0);u.det=new THREE.Vector3(av.position.x+fz*3*sd-fx*1,0,av.position.z-fx*3*sd-fz*1);u.detT=3}
-          if(u.stuck>15&&pd>30){av.position.copy(night?u.door:u.home);u.stuck=0;u.det=null}}}   // 아주 오래 막히면, 아무도 안 볼 때만 옮겨요
-      if(Math.hypot(u.door.x-av.position.x,u.door.z-av.position.z)<.7)doors[hid]=1}
+    av.visible=true;const t=wdT(),slot=Math.floor(t/QN_SLOT),S=qnSeg(hid,u,slot),dd=Math.min(S.len,(t-slot*QN_SLOT)/1000*S.sp),P=segAt(S,dd),walking=dd<S.len-.05&&S.len>.05;
+    u.st=(S.in1&&!walking)||(S.in0&&S.in1)?'in':'out';u.vis=S.vis||null;   // 시계로 정한 자리
+    const love=myLove()===hid&&!dead&&u.st==='out'&&pd<24,talk=pd<3.2;
+    if(love&&!talk){const dx=av.position.x-me.x,dz=av.position.z-me.z,d=Math.hypot(dx,dz)||1;const r=qnWalk(av,new THREE.Vector3(me.x+dx/d*1.6,0,me.z+dz/d*1.6),1.6*dt);if(r>0){moving=true}}   // 사귀는 사람은 내 옆으로 (내 화면에서만)
+    else if(!talk||u.st==='in'){const gap=Math.hypot(P.x-av.position.x,P.z-av.position.z);
+      if(gap>.4&&gap<15&&u.st==='out'){const st=Math.min(gap,(S.sp+2)*dt);av.position.x+=(P.x-av.position.x)/gap*st;av.position.z+=(P.z-av.position.z)/gap*st;u.face=Math.atan2(P.x-av.position.x,P.z-av.position.z);moving=true}
+      else{av.position.set(P.x,0,P.z);if(walking){u.face=P.fa;moving=true}}}
+    if(Math.hypot(u.door.x-av.position.x,u.door.z-av.position.z)<1.1)doors[hid]=1;
     qnChat(hid,av,pd);
     const tr=(u.st==='out'||u.st==='in')&&pd<3.2?Math.atan2(me.x-av.position.x,me.z-av.position.z):moving?u.face:(u.face??u.ry0);let df=tr-av.rotation.y;df=Math.atan2(Math.sin(df),Math.cos(df));av.rotation.y+=df*Math.min(1,dt*6);
     animWalk(av,moving,dt,.8);if(!moving){u.ph=(u.ph||0)+dt*2;u.AR.rotation.x=pd<4&&(u.st==='out'||u.st==='in')?-.4+Math.sin(u.ph*3)*.4:Math.sin(u.ph)*.05}}
@@ -2348,18 +2360,23 @@ function act(id,a,v){
     else if(sv==='school'){if(!lim('school',5)){no('🏫 오늘 수업은 끝났어요. 내일 또 와요');return}P.m+=40;commit([]);ok('🏫 정답! 🪙 40원을 받았어요')}
   }else if(a==='confess'){
     const hid=String(v.h),q=W.qn&&W.qn[hid];if(!q)return;const pts=(P.qa&&P.qa[hid])|0,done=(P.qd&&P.qd[hid])|0;
-    if(P.dt===hid)return;if(P.dt){no('이미 사귀는 사람이 있어요');return}
+    if(P.dt===hid||P.dt2===hid)return;if(P.dt&&P.dt2){no('이미 애인도 있고 몰래 만나는 사람도 있어요');return}
     const other=loveOf(hid);if(other){no(`💬 ${q.nm}: 미안해요… 저는 이미 만나는 사람이 있어요`);return}
     if(pts<LOVE||(qHasQ(hid)&&done<LOVE_Q)){no(`💬 ${q.nm}: 고마워요… 그래도 아직은 좋은 친구로 지내요`);return}
-    const np=npcPair(hid);P.dt=hid;P.dg=0;
+    const np=npcPair(hid);if(np&&W.qn[np]&&!npcCheat(hid)){no(`💬 ${q.nm}: 미안해요… 저는 ${W.qn[np].nm}만 좋아해요`);return}
+    if(P.dt){P.dt2=hid;P.dg2=0;commit([]);const msg=`🤫 ${q.nm}: ${W.qn[P.dt]?.nm||''}한테는 절대 말하면 안 돼요… 우리 둘만의 비밀이에요 💜`;if(id===MYID)toast(msg);else pub(TP+code+'/c/'+id,{t:'no',msg});return}
+    P.dt=hid;P.dg=0;
     if(np&&W.qn[np]){commit([]);const msg=`🤫 ${q.nm}: ${W.qn[np].nm}한테는 비밀이에요… 우리 몰래 만나요 💕`;if(id===MYID)toast(msg);else pub(TP+code+'/c/'+id,{t:'no',msg})}
     else commit([],`💕 ${who} 님과 ${q.nm}, 오늘부터 사귀어요!`);
   }else if(a==='breakup'){
-    const hid=String(P.dt||''),q=W.qn&&W.qn[hid];if(!hid)return;delete P.dt;P.qa=P.qa||{};P.qa[hid]=Math.max(0,(P.qa[hid]|0)-30);commit([],`💔 ${who} 님과 ${q?q.nm:'누군가'}, 헤어졌어요`);
+    const sec=v.h&&String(v.h)===String(P.dt2||''),hid=String((sec?P.dt2:P.dt)||''),q=W.qn&&W.qn[hid];if(!hid)return;P.qa=P.qa||{};P.qa[hid]=Math.max(0,(P.qa[hid]|0)-30);
+    if(sec){delete P.dt2;commit([]);no(`💔 ${q?q.nm:'누군가'}와(과)의 비밀 연애를 끝냈어요`);return}
+    delete P.dt;if(P.dt2){P.dt=P.dt2;P.dg=P.dg2;delete P.dt2}commit([],`💔 ${who} 님과 ${q?q.nm:'누군가'}, 헤어졌어요`);
   }else if(a==='lgift'){
-    const hid=String(P.dt||''),q=W.qn&&W.qn[hid];if(!q||String(v.h)!==hid)return;const day=qnDay();if(P.dg===day)return;P.dg=day;
+    const sec=String(v.h)===String(P.dt2||''),hid=String((sec?P.dt2:P.dt)||''),q=W.qn&&W.qn[hid];if(!q||String(v.h)!==hid)return;const day=qnDay();if(sec){if(P.dg2===day)return;P.dg2=day}else{if(P.dg===day)return;P.dg=day}
     const G=[['bread',2],['apple',3],['cbeef',2],['cpork',2],['f1',2],['o3',1],['o2',2]],r=G[Math.floor(Math.random()*G.length)],d=itemDef(r[0]);if(d)giveTo(id,r[0],r[1]);P.m+=100;
-    const np=npcPair(hid);if(np&&W.qn[np]&&Math.random()<.2){P.qa=P.qa||{};P.qa[np]=Math.max(0,(P.qa[np]|0)-25);commit([],`😱 ${W.qn[np].nm}이(가) ${who} 님과 ${q.nm}의 비밀 연애를 알아챘어요! (${W.qn[np].nm} 호감도 -25)`)}else commit([]);
+    const mq=sec&&W.qn[P.dt];if(mq&&Math.random()<.25){P.qa=P.qa||{};P.qa[P.dt]=Math.max(0,(P.qa[P.dt]|0)-30);commit([],`😱 ${mq.nm}이(가) ${who} 님의 바람을 알아챘어요! 상대는 ${q.nm}… (${mq.nm} 호감도 -30)`)}else
+    if(npcPair(hid)&&W.qn[npcPair(hid)]&&Math.random()<.2){const np=npcPair(hid);P.qa=P.qa||{};P.qa[np]=Math.max(0,(P.qa[np]|0)-25);commit([],`😱 ${W.qn[np].nm}이(가) ${who} 님과 ${q.nm}의 비밀 연애를 알아챘어요! (${W.qn[np].nm} 호감도 -25)`)}else commit([]);
     const msg=`💕 ${q.nm}의 선물: ${d?d.ic+' '+d.n+' '+r[1]+'개 + ':''}🪙 100원`;if(id===MYID)toast(msg);else pub(TP+code+'/c/'+id,{t:'no',msg});
   }else if(a==='gift'){
     const hid=String(v.h),q=W.qn&&W.qn[hid],k=String(v.k),d=itemDef(k);if(!d)return;if(!q||d.dur){giveTo(id,k,1);return}
@@ -2367,7 +2384,7 @@ function act(id,a,v){
     if(cnt>=3){no(`💬 ${q.nm}: 오늘은 선물을 너무 많이 받았어요. 내일 또 와요!`);giveTo(id,k,1);return}
     const pt=giftPts(hid,k),was=P.qa[hid]|0,now=Math.max(0,Math.min(100,was+pt));P.qa[hid]=now;P.qg[hid]=[day,cnt+1];
     commit([],was<FRIEND&&now>=FRIEND?`💗 ${who} 님과 ${q.nm}이(가) 친구가 됐어요! 이제 집에 놀러 갈 수 있어요`:null);
-    const msg=`💬 ${q.nm}: `+(pt>=12?`와! ${d.n} 정말 좋아해요! 고마워요 (💗 +${pt})`:pt>0?`${d.n}이네요. 고마워요 (💗 +${pt})`:`음… ${d.n}은 별로예요 (💗 ${pt})`);
+    const msg=`💬 ${q.nm}: `+(pt>=20?`💖 와! ${d.n}! 제가 제일 좋아하는 거예요! 고마워요 (💗 +${pt})`:pt>0?`${d.n}이네요. 고마워요 (💗 +${pt})`:`음… ${d.n}은 별로예요 (💗 ${pt})`);
     if(id===MYID)toast(msg);else pub(TP+code+'/c/'+id,{t:'no',msg});
   }else if(a==='quest'){
     const hid=String(v.h),q=W.qn&&W.qn[hid],k=String(v.k),n=v.q;if(!itemDef(k)||!Number.isInteger(n)||n<1||n>64)return;
