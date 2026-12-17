@@ -250,7 +250,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='42';
+const VER='43';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -359,10 +359,10 @@ const WALKABLE=new Set(['road','walk','plaza']);
 // 광석: t=캐는 데 걸리는 초, p=파는 값, re=캔 뒤 다시 생기는 초
 const ORES=[
   {n:'돌',ic:'🪨',t:1.8,p:10,re:5,dot:null},
-  {n:'구리',ic:'🟠',t:3,p:40,re:8,dot:['#e07b39','#f0a060','#2fa58a']},
-  {n:'철',ic:'⚪',t:4.5,p:100,re:12,dot:['#d8b49a','#ecd2bd','#b08a70']},
-  {n:'금',ic:'🟡',t:6.5,p:250,re:18,dot:['#f5c518','#fff08a','#c99a06']},
-  {n:'에메랄드',ic:'💚',t:9,p:600,re:25,dot:['#17d36b','#8affb8','#0c8a45']},
+  {n:'구리',ic:'🟠',t:3,p:30,re:8,dot:['#e07b39','#f0a060','#2fa58a']},
+  {n:'철',ic:'⚪',t:4.5,p:70,re:12,dot:['#d8b49a','#ecd2bd','#b08a70']},
+  {n:'금',ic:'🟡',t:6.5,p:170,re:18,dot:['#f5c518','#fff08a','#c99a06']},
+  {n:'에메랄드',ic:'💚',t:9,p:400,re:25,dot:['#17d36b','#8affb8','#0c8a45']},
 ];
 // 곡괭이: 단계가 오를수록 더 비싼 광석까지 캘 수 있어요 (단계 번호 = 캘 수 있는 마지막 광석)
 const PICKS=[
@@ -1922,7 +1922,7 @@ function spawnDrop(k,n,x,y,z,u){const id='d'+(dNext++)+rid().slice(0,3);drops[id
 function killDrop(id){delete drops[id];pub(TP+code+'/w',{t:'dgone',id});delDrop(id)}
 function giveTo(id,k,n,u){if(!n)return;if(id===MYID)giveMe(k,n,false,u);else pub(TP+code+'/c/'+id,{t:'give',k,n,u})}
 // 1개 75%, 2개 20%, 3개 5%
-const rollOre=()=>{const r=Math.random();return r<.75?1:r<.95?2:3};
+const rollOre=(o=0)=>{const r=Math.random();return o>=2?(r<.8?1:r<.95?2:3):(r<.75?1:r<.95?2:3)};   // 철부터: 1개 80% · 2개 15% · 3개 5%
 function onHostMsg(d){
   if(!W||typeof d.id!=='string')return;const id=d.id.slice(0,20);
   if(d.t==='join'){if(d.ver!==VER)pub(TP+code+'/c/'+id,{t:'old'});const n=String(d.n||'').slice(0,10);if(n){pl(n);saveSoon();grantHome(n,id)}
@@ -2036,7 +2036,7 @@ function act(id,a,v){
     (minedAt[q]=minedAt[q]||{})[s]=Date.now();commit([{o:'rock',q,s,v:0}]);
     const b=QB[s];objs[q].userData.inner.localToWorld(tmpV.set(b.x,b.y,b.z));
     if(pos){const dx=pos.x-tmpV.x,dz=pos.z-tmpV.z,l=Math.hypot(dx,dz)||1;tmpV.x+=dx/l*.75;tmpV.z+=dz/l*.75}
-    spawnDrop('o'+b.o,rollOre(),tmpV.x,tmpV.y,tmpV.z);
+    spawnDrop('o'+b.o,rollOre(b.o),tmpV.x,tmpV.y,tmpV.z);
   }else if(a==='pick'){
     const dr=drops[v.did];if(!dr)return;killDrop(v.did);giveTo(id,dr.k,dr.n,dr.u);
   }else if(a==='spill'){
