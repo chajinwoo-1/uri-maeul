@@ -253,7 +253,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='60';
+const VER='61';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -1669,7 +1669,7 @@ function renderQuest(){const hid=openQn,q=W.qn&&W.qn[hid];if(!q){closeWin();retu
   $('shoptitle').textContent=`💬 ${q.nm} (${QN_GEN[q.nm]?'👧':'👦'} ${FACES[q.f]} 사람)${P.dt===hid?' 💕':''}`;$('shoptabs').innerHTML='';
   const lk=qLikes(hid).map(k=>itemDef(k)).filter(Boolean),hd=itemDef(heldK()),canGift=hd&&!(hd.dur);
   let h=`<div class="row" style="display:block;line-height:1.7">호감도 ${heartsTxt(pts)} <b>${pts}</b>/100 · ${pts>=FRIEND?'🏠 집에 놀러 갈 수 있어요':`💗 ${FRIEND}이 되면 집에 들어갈 수 있어요`}`+
-    `<br><span style="color:#555">${pts>=10?`좋아하는 것: ${lk.map(d=>d.ic+' '+esc(d.n)).join(', ')} (주면 💗 +20, 다른 선물은 +3)`:'좋아하는 것: ??? (조금 더 친해지면 알려 줘요)'}</span></div>`+
+    `<br><span style="color:#555">${pts>=10?`좋아하는 것: ${lk.map(d=>d.ic+' '+esc(d.n)).join(', ')}`:'좋아하는 것: ??? (조금 더 친해지면 알려 줘요)'}</span></div>`+
     `<div class="row" style="display:block;line-height:1.7">🏠 <b>${esc(q.nm)}네 집</b>: ${(()=>{const it=W.items[hid],t=it&&NH_TH[nhIdx(it[1],it[2],0)%NH_TH.length];return t?t.ic+' '+t.t:''})()} ${pts>=FRIEND?'· 들어가서 구경할 수 있어요':'· 친해지면 구경할 수 있어요'}</div>`+
     `<div class="row" style="display:block;line-height:1.7">“${esc(P.dt===hid?LOVE_TXT[(qnDay()+(Date.now()/60000|0))%LOVE_TXT.length]:qnGossip(hid,pts))}”</div>`;
   {const done=(P.qd&&P.qd[hid])|0,needQ=qHasQ(hid),ok1=pts>=LOVE,ok2=!needQ||done>=LOVE_Q,other=loveOf(hid);
@@ -2024,7 +2024,7 @@ const LIKE_POOL=['cake','pancake','cheese','apple','bread','f1','cpork','cbeef',
 const qLikes=hid=>{const h=qMix(hid+'like'),a=LIKE_POOL[h%LIKE_POOL.length];let b=LIKE_POOL[(h>>>7)%LIKE_POOL.length];if(b===a)b=LIKE_POOL[(h%LIKE_POOL.length+1)%LIKE_POOL.length];return[a,b]};
 const qaOf=(name,hid)=>((W.pl[name]||{}).qa||{})[hid]|0;
 const heartsTxt=p=>'💗'.repeat(Math.floor(p/20))+'🤍'.repeat(5-Math.floor(p/20));
-function giftPts(hid,k){const d=itemDef(k);if(!d)return 0;if(qLikes(hid).includes(k))return 20;if(d.raw&&d.food)return -2;if(k==='o0'||k==='dirt')return -1;return d.dur?5:3}   // 좋아하는 것은 다른 선물보다 훨씬 많이 올라요
+function giftPts(hid,k){const d=itemDef(k);if(!d)return 0;if(qLikes(hid).includes(k))return 12;if(d.raw&&d.food)return -2;if(k==='o0'||k==='dirt')return -1;return d.dur?6:4}
 const QUESTS=[
   {k:'wood',n:10,m:200,t:'지붕을 고치려는데 원목이 모자라요.'},{k:'o0',n:15,m:180,t:'담장을 쌓을 돌이 필요해요.'},{k:'o2',n:4,m:550,t:'냄비를 만들 철이 있으면 좋겠어요.'},
   {k:'f1',n:3,m:120,t:'붕어찜이 먹고 싶어요!'},{k:'cpork',n:2,m:200,t:'잔치에 쓸 구운 돼지고기를 구해 줘요.'},{k:'cbeef',n:2,m:260,t:'스테이크가 너무 먹고 싶어요…'},
@@ -2384,7 +2384,7 @@ function act(id,a,v){
     if(cnt>=3){no(`💬 ${q.nm}: 오늘은 선물을 너무 많이 받았어요. 내일 또 와요!`);giveTo(id,k,1);return}
     const pt=giftPts(hid,k),was=P.qa[hid]|0,now=Math.max(0,Math.min(100,was+pt));P.qa[hid]=now;P.qg[hid]=[day,cnt+1];
     commit([],was<FRIEND&&now>=FRIEND?`💗 ${who} 님과 ${q.nm}이(가) 친구가 됐어요! 이제 집에 놀러 갈 수 있어요`:null);
-    const msg=`💬 ${q.nm}: `+(pt>=20?`💖 와! ${d.n}! 제가 제일 좋아하는 거예요! 고마워요 (💗 +${pt})`:pt>0?`${d.n}이네요. 고마워요 (💗 +${pt})`:`음… ${d.n}은 별로예요 (💗 ${pt})`);
+    const msg=`💬 ${q.nm}: `+(pt>=12?`와! ${d.n} 정말 좋아해요! 고마워요 (💗 +${pt})`:pt>0?`${d.n}이네요. 고마워요 (💗 +${pt})`:`음… ${d.n}은 별로예요 (💗 ${pt})`);
     if(id===MYID)toast(msg);else pub(TP+code+'/c/'+id,{t:'no',msg});
   }else if(a==='quest'){
     const hid=String(v.h),q=W.qn&&W.qn[hid],k=String(v.k),n=v.q;if(!itemDef(k)||!Number.isInteger(n)||n<1||n>64)return;
