@@ -9,7 +9,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;overflow:hidden;font-family:'Pretendard','Malgun Gothic',system-ui,sans-serif;background:#8ec5ff;color:#1d2a35;user-select:none}
 #view{position:fixed;inset:0}
-#view canvas{display:block;touch-action:none}
+#view canvas{display:block;touch-action:none;width:100%!important;height:100%!important}
 .hide{display:none!important}
 .panel{background:rgba(255,255,255,.9);border-radius:10px;box-shadow:0 4px 18px rgba(0,0,0,.18)}
 button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:8px 14px;background:#e9eef3;color:#1d2a35}
@@ -253,7 +253,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='58';
+const VER='59';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -2606,8 +2606,11 @@ $('importfile').addEventListener('change',async e=>{
 
 // ---------- 매 화면 ----------
 const clk=new THREE.Clock();let swingFood=0,lastPub=0,lastSent='',frameN=0,bobT=0,handSw=0;
-function resize(){renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
-addEventListener('resize',resize);resize();
+// 화면 크기: 휴대폰을 돌리거나 전화·다른 앱에 다녀와도 화면에 꽉 차게 (아이폰은 크기 알림이 늦거나 빠질 때가 있어요)
+const viewWH=()=>{const v=$('view'),w=(v&&v.clientWidth)||innerWidth,h=(v&&v.clientHeight)||innerHeight;return[w,h]};
+function resize(){const[w,h]=viewWH();if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();resize.w=w;resize.h=h}
+function resizeCheck(){const[w,h]=viewWH(),c=renderer.domElement,pr=renderer.getPixelRatio();if(w!==resize.w||h!==resize.h||Math.abs(c.width-Math.floor(w*pr))>2||Math.abs(c.height-Math.floor(h*pr))>2)resize()}
+addEventListener('resize',resize);addEventListener('orientationchange',()=>{for(const t of[100,400,1000])setTimeout(resize,t)});if(window.visualViewport)visualViewport.addEventListener('resize',resize);document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(resize,200)});resize();
 const DAY=20*60*1000;   // 하루 20분 (낮 10분 · 밤 10분)
 function dayLight(){
   const ph=dayPh();
@@ -2740,7 +2743,7 @@ function frame(){
       let d=m.tr-av.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));av.rotation.y+=d*km;animMon(av,Math.hypot(av.position.x-px,av.position.z-pz)>.004,dt);
       if(av.scale.x>1)av.scale.setScalar(Math.max(1,av.scale.x-dt*.8));
       const u=av.userData,max=MONS[m.t].hp;u.hb.visible=m.hp<max;if(u.hb.visible){const r=clamp(m.hp/max,0,1);u.hf.scale.x=r;u.hf.position.x=-(1-r)*.39;tmpQ.copy(av.quaternion).invert().multiply(camera.quaternion);u.hb.quaternion.copy(tmpQ)}}
-    for(const n of npcs)npcStep(n,dt);qnStep(dt);if(sleeping&&sunS()>=0)wakeUp(false);if(sleeping)keys.clear();if(frameN%30===0)nearTick();if(frameN%20===7)cullTick();if(frameN%10===0)cookTick();
+    for(const n of npcs)npcStep(n,dt);qnStep(dt);if(sleeping&&sunS()>=0)wakeUp(false);if(sleeping)keys.clear();if(frameN%30===0){nearTick();resizeCheck()}if(frameN%20===7)cullTick();if(frameN%10===0)cookTick();
     const sa=ph*Math.PI*2;sun.position.set(me.x+Math.cos(sa)*50,Math.max(15,Math.sin(sa)*70+20),me.z+30);sun.target.position.set(me.x,0,me.z);
     updateHover();updateGhost();
   }else{
