@@ -253,7 +253,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='57';
+const VER='58';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -309,7 +309,7 @@ const CAT=[
   {k:'hospital',n:'2층 병원',ic:'🏥',c:'건물',w:4,d:4,p:15000,inc:24,solid:1,enter:1},
   {k:'school',n:'학교',ic:'🏫',c:'건물',w:4,d:3,p:18000,inc:30,solid:1,home:1},
   {k:'pub',n:'술집',ic:'🍺',c:'건물',w:3,d:3,p:4000,solid:1,enter:1,home:1},
-  {k:'ranch',n:'목장',ic:'🐄',c:'건물',w:5,d:4,p:5000,desc:'하루에 한 번 고기를 얻어요'},
+  {k:'ranch',n:'목장',ic:'🐄',c:'건물',w:5,d:4,p:5000,desc:'닭과 젖소를 키워 달걀·우유를 얻어요'},
   {k:'well',n:'우물',ic:'🪣',c:'건물',w:1,d:1,p:800,solid:1,desc:'시원한 물을 마셔요 (배가 조금 차요)'},
   // 가구 (1m 칸, 집 안이나 빈 땅에)
   {k:'bed',n:'침대',ic:'🛏️',c:'가구',w:1,d:2,p:300,fine:1},
@@ -423,6 +423,13 @@ SWORDS.forEach((w,i)=>ITEMS['sw'+i]={n:w.n,ic:'🗡️',stack:1,sword:i,dmg:w.dm
 Object.assign(ITEMS,{
   apple:{n:'사과',ic:'🍎',stack:64,food:4,price:30,col:0xd0302a},
   bread:{n:'빵',ic:'🍞',stack:64,food:8,price:60,col:0xc8903a},
+  egg:{n:'달걀',ic:'🥚',stack:64,sell:15,col:0xf5ecd8,raw:'fegg'},
+  fegg:{n:'계란 프라이',ic:'🍳',stack:64,food:5,sell:25,col:0xfff2a0,cooked:1},
+  milk:{n:'우유',ic:'🥛',stack:64,food:3,sell:20,col:0xffffff},
+  cheese:{n:'치즈',ic:'🧀',stack:64,food:6,sell:45,col:0xf5c542},
+  pudding:{n:'달걀 푸딩',ic:'🍮',stack:64,food:8,sell:60,col:0xe8b04a},
+  pancake:{n:'팬케이크',ic:'🥞',stack:64,food:10,sell:70,col:0xd99a4a},
+  cake:{n:'생크림 케이크',ic:'🍰',stack:64,food:16,sell:140,col:0xfff0f0},
   flesh:{n:'썩은 살',ic:'🧟',stack:64,sell:15,col:0x8a5a3a},
   string:{n:'거미줄',ic:'🕸️',stack:64,sell:20,col:0xeeeeee},
   bone:{n:'뼈',ic:'🦴',stack:64,sell:25,col:0xf0ead8},
@@ -642,6 +649,17 @@ function hall(g,o){
   g.userData.hallN=g.children.length;g.userData.hallH=H;
   return{W,D,H,hw,hd,FH};
 }
+// 목장 동물 (W.ranch[id] = {c: 닭, w: 젖소}, 처음엔 닭 2 · 젖소 1)
+const RANCH_MAX={c:8,w:4},RANCH_P={c:300,w:1200};
+const ranchOf=id=>(W.ranch&&W.ranch[id])||{c:2,w:1};
+function ranchAnimals(id){const g=objs[id];if(!g||!W.items[id]||W.items[id][0]!=='ranch')return;const I=g.userData.inner||g;if(g.userData.ani){I.remove(g.userData.ani)}
+  const A=new THREE.Group(),R=ranchOf(id);
+  const cow=(x,z,r,c1,c2)=>{const a=new THREE.Group();a.position.set(x,0,z);a.rotation.y=r;bx(a,.7,.5,1.1,c1,0,.45,0);bx(a,.25,.2,.6,c2,.1,.7,.1);bx(a,.42,.4,.4,c1,0,.7,.68);bx(a,.3,.16,.08,0xf0b0a0,0,.72,.9);bx(a,.3,.12,.2,0xf0b0b0,0,.32,-.1);for(const [lx,lz] of[[-.25,-.4],[.25,-.4],[-.25,.4],[.25,.4]])bx(a,.14,.45,.14,c1,lx,0,lz);A.add(a)};
+  const hen=(x,z,r,c)=>{const a=new THREE.Group();a.position.set(x,0,z);a.rotation.y=r;bx(a,.3,.26,.4,c,0,.14,0);bx(a,.2,.22,.2,c,0,.34,.17);bx(a,.06,.08,.12,0xd03030,0,.56,.17);bx(a,.08,.05,.1,0xf0a020,0,.4,.3);bx(a,.04,.04,.05,0x222222,.08,.46,.26);bx(a,.04,.04,.05,0x222222,-.08,.46,.26);for(const lx of[-.07,.07])bx(a,.04,.14,.04,0xf0a020,lx,0,0);A.add(a)};
+  const cs=[[0,.2],[1.6,1],[-1.4,1.7],[.4,-1.4],[2.6,.3]],hs=[[-1,0],[-.3,2.3],[1.2,2.4],[-2.2,.6],[3.4,1.5],[.6,.9],[-3.6,1.5],[2.2,-1.2]];
+  for(let i=0;i<R.w;i++){const p=cs[i%cs.length];cow(p[0],p[1],qMix(id+'w'+i)%628/100,[0xffffff,0x8a5a3a,0xf2e0c8][i%3],[0x222222,0xffffff,0x8a5a3a][i%3])}
+  for(let i=0;i<R.c;i++){const p=hs[i%hs.length];hen(p[0],p[1],qMix(id+'c'+i)%628/100,[0xffffff,0xc8742a,0x3a2a1a][i%3])}
+  I.add(A);g.userData.ani=A}
 function splitInterior(g){const n=g.userData.hallN,hl=g.userData.hall;if(n==null||!hl)return;const ins=new THREE.Group();
   for(const c of g.children.slice(n)){const p=c.position;if(Math.abs(p.x)<hl.hw-.05&&Math.abs(p.z)<hl.hd-.05&&p.y<g.userData.hallH-.15)ins.add(c)}
   if(ins.children.length){g.add(ins);g.userData.int=ins}}
@@ -748,7 +766,6 @@ const B={
     ms.push(bx(g,1.8,.4,.6,MT('planks',0x8a6a4a),2.6,0,-2.9),bx(g,1.6,.06,.45,waterMat,2.6,.36,-2.9));   // 물통
     ms.push(bx(g,.9,.6,.6,MT('sand',0xe8c860),3.6,0,2.6),bx(g,.9,.6,.6,MT('sand',0xe8c860),2.6,0,2.7));   // 건초
     const cow=(x,z,r,c1,c2)=>{const a=new THREE.Group();a.position.set(x,0,z);a.rotation.y=r;bx(a,.7,.5,1.1,c1,0,.45,0);bx(a,.25,.2,.6,c2,.1,.7,.1);bx(a,.42,.4,.4,c1,0,.7,.68);bx(a,.3,.16,.08,0xf0b0a0,0,.72,.9);for(const [lx,lz] of[[-.25,-.4],[.25,-.4],[-.25,.4],[.25,.4]])bx(a,.14,.45,.14,c1,lx,0,lz);g.add(a)};
-    cow(0,0,.6,0xffffff,0x222222);cow(-1.2,1.6,-1.2,0xf2b7b7,0xe89a9a);cow(1.6,1,2.2,0x8a5a3a,0xffffff);
     g.userData.use={kind:'ranch',meshes:ms}},
   well(g){const st=MT('stonebrick');bx(g,1.6,.7,.25,st,0,0,-.68);bx(g,1.6,.7,.25,st,0,0,.68);bx(g,.25,.7,1.1,st,-.68,0,0);bx(g,.25,.7,1.1,st,.68,0,0);bx(g,1.1,.05,1.1,waterMat,0,.5,0,false);
     for(const x of[-.7,.7])bx(g,.12,1.7,.12,MT('log'),x,.7,0);bx(g,1.9,.12,1.5,MT('planks',0x8a4a2a),0,2.35,0);bx(g,1.5,.1,.08,MT('log'),0,2.05,0);bx(g,.28,.3,.28,MT('planks',0x9a7050),.1,1.3,0);bx(g,.03,.75,.03,MT('log'),.1,1.55,0)},
@@ -958,7 +975,7 @@ function drawObj(id){
   const it=W.items[id];if(!it)return;const [k,x,z,r]=it,c=CK[k];
   if(objs[id])scene.remove(objs[id]);delete rockObjs[id];
   const scaf=!c.fine&&it[5]>Date.now();
-  const g=makeObj(k,r,(x*31+z*17)|0,x,z,scaf);placeGroup(g,c,x,z,r,c.fine?(it[5]|0):0);scene.add(g);objs[id]=g;
+  const g=makeObj(k,r,(x*31+z*17)|0,x,z,scaf);placeGroup(g,c,x,z,r,c.fine?(it[5]|0):0);scene.add(g);objs[id]=g;if(k==='ranch'&&!scaf)ranchAnimals(id);
   if(scaf)scafLabel(id);else if(k==='quarry')syncRocks(id);else if(k==='farm')drawCrop(id);
 }
 function scafLabel(id){const g=objs[id],it=W.items[id];if(!g||!it)return;if(g.userData.lb)g.remove(g.userData.lb);
@@ -1005,6 +1022,7 @@ function applyOps(ops){
     if(op.o==='crop'){W.crops=W.crops||{};if(op.v)W.crops[op.id]=op.v;else delete W.crops[op.id];drawCrop(op.id);continue}
     if(op.o==='chest'){W.chests=W.chests||{};if(op.v&&op.v.length)W.chests[op.id]=op.v;else delete W.chests[op.id];if(winKind==='chest'&&openChestId===op.id)renderShop();continue}
     if(op.o==='qn'){W.qn=op.v||{};syncQNpcs();continue}
+    if(op.o==='ranch'){W.ranch=W.ranch||{};W.ranch[op.id]=op.v;ranchAnimals(op.id);if(winKind==='ranch')renderSvc('ranch');continue}
     if(op.o==='rocks'){if(typeof op.v==='string'){W.rocks[op.q]=op.v;syncRocks(op.q)}continue}
     const it=op.o==='add'?op.it:W.items[op.id];if(!it||!CK[it[0]])continue;
     if(op.o==='del'){if(W.crops)delete W.crops[op.id];if(W.chests)delete W.chests[op.id]}
@@ -1396,11 +1414,12 @@ function hurtMe(d,fx,fz){
 }
 function die(){dead=true;mining=null;lmb=rmb=false;keys.clear();send('died',{});$('dead').classList.remove('hide');beep(300,60,.6,'sawtooth',.08);
   setTimeout(()=>{const sp=homeSpawn();me.x=sp[0];me.z=sp[1];if(sp[2])setTimeout(()=>toast('🏠 내 집 앞에서 다시 일어났어요'),300);me.y=0;me.vy=0;me.hp=MAXHP;food=MAXF;dead=false;renderHearts();renderHunger();$('dead').classList.add('hide')},3500)}
+const BAKE=[{k:'pancake',need:{wheat:1,egg:1,milk:1}},{k:'cake',need:{wheat:2,egg:2,milk:2}},{k:'pudding',need:{egg:2,milk:1}},{k:'cheese',need:{milk:2}}];
 const COOKERS=new Set(['campfire','stove','oven','fire']);
 function aimCooker(){const id=aimTake();return id&&W.items[id]&&COOKERS.has(W.items[id][0])?id:null}
 let cookT=0;
 // 불 위에 올리면 시간이 지나야 익어요 (한 불에 4개까지, 차례로 익어요)
-const COOK_S={wheat:20,potato:12,chicken:15,pork:18,mutton:18,beef:22};
+const COOK_S={egg:8,wheat:20,potato:12,chicken:15,pork:18,mutton:18,beef:22};
 const cookJobs={};   // 불 id -> [{k 익은 것, end, dur, raw}]
 function cook(){const s=held(),d=itemDef(s?.[0]);if(!d||!d.raw)return false;const cid=aimCooker();if(!cid)return false;
   const now=Date.now();if(now-cookT<400)return true;cookT=now;
@@ -1739,9 +1758,13 @@ let quiz=null,workEnd=0,workT=0;
 function newQuiz(){const op=Math.random()<.5?'+':Math.random()<.5?'-':'×';let a,b,r;if(op==='×'){a=2+Math.floor(Math.random()*8);b=2+Math.floor(Math.random()*8);r=a*b}else if(op==='+'){a=10+Math.floor(Math.random()*80);b=5+Math.floor(Math.random()*40);r=a+b}else{a=30+Math.floor(Math.random()*60);b=5+Math.floor(Math.random()*25);r=a-b}
   const ch=new Set([r]);while(ch.size<3)ch.add(r+(Math.floor(Math.random()*9)-4||5));quiz={q:`${a} ${op} ${b} = ?`,r,ch:[...ch].sort(()=>Math.random()-.5)}}
 function renderSvc(k){$('shoptitle').textContent=SVC_T[k];$('shoptabs').innerHTML='';const row=(ic,nm,sm,btn)=>`<div class="row"><span class="ic">${ic}</span><span class="nm">${nm}<small>${sm}</small></span>${btn}</div>`;let h='';
-  if(k==='bakery'){const w=invCount('wheat'),p=invCount('potato');h=row('🍞','빵 굽기',`밀 2개 → 빵 1개 · 빵집 오븐은 바로 구워져요 (가진 밀 ${w}개)`,`<button class="main" data-svc="bread" ${w>=2?'':'disabled'}>굽기</button>`)+row('🥔','감자 굽기',`감자 1개 → 구운 감자 1개 (가진 감자 ${p}개)`,`<button class="main" data-svc="bpotato" ${p>=1?'':'disabled'}>굽기</button>`)}
+  if(k==='bakery'){h=BAKE.map(r=>{const okk=Object.entries(r.need).every(([kk,n])=>invCount(kk)>=n),d=ITEMS[r.k];return row(d.ic,d.n+' 만들기',Object.entries(r.need).map(([kk,n])=>`${ITEMS[kk].ic} ${ITEMS[kk].n} ${n} (${invCount(kk)})`).join(' + ')+` → 배 ${d.food/2}칸`,`<button class="main" data-svc="bk_${r.k}" ${okk?'':'disabled'}>만들기</button>`)}).join('');
+    const w=invCount('wheat'),p=invCount('potato');h+=row('🍞','빵 굽기',`밀 2개 → 빵 1개 · 빵집 오븐은 바로 구워져요 (가진 밀 ${w}개)`,`<button class="main" data-svc="bread" ${w>=2?'':'disabled'}>굽기</button>`)+row('🥔','감자 굽기',`감자 1개 → 구운 감자 1개 (가진 감자 ${p}개)`,`<button class="main" data-svc="bpotato" ${p>=1?'':'disabled'}>굽기</button>`)}
   else if(k==='pub')h=row('🍺','시원한 맥주','체력이 4 차요 · 1분 동안 화면이 살짝 어질어질해요',`<span class="pr">${won(60)}</span><button class="main" data-svc="beer">마시기</button>`)+row('🍢','안주 한 접시','배가 3칸 차요',`<span class="pr">${won(80)}</span><button class="main" data-svc="snack">먹기</button>`);
-  else if(k==='ranch'){const it=W.items[lastUseId];if(!it||it[4]!==me.name)h=row('🐄','다른 사람의 목장이에요','목장 주인만 돌볼 수 있어요','');else{const l=svcLeft('ranch:'+lastUseId,1);h=row('🐄','목장 돌보기','하루에 한 번 고기 2~4개를 얻어요',`<button class="main" data-svc="ranch" ${l>0?'':'disabled'}>${l>0?'돌보기':'내일 또 와요'}</button>`)}}
+  else if(k==='ranch'){const it=W.items[lastUseId];if(!it||it[4]!==me.name)h=row('🐄','다른 사람의 목장이에요','목장 주인만 돌볼 수 있어요','');else{const l=svcLeft('ranch:'+lastUseId,1);const R=ranchOf(lastUseId),m=myMoney();h=row('🧺','달걀·우유 모으기',`하루(20분)에 한 번 · 닭 ${R.c}마리 → 🥚 ${R.c}~${R.c*2}개 · 젖소 ${R.w}마리 → 🥛 ${R.w}~${R.w*2}개 · 가끔 고기도 나와요`,`<button class="main" data-svc="ranch" ${l>0&&(R.c||R.w)?'':'disabled'}>${l>0?'모으기':'내일 또 와요'}</button>`)+
+      row('🐔',`닭 ${R.c}/${RANCH_MAX.c}마리`,'하루에 달걀 1~2개를 낳아요',`<span class="pr">${won(RANCH_P.c)}</span><button class="main" data-svc="rbuy_c" ${R.c<RANCH_MAX.c&&m>=RANCH_P.c?'':'disabled'}>${R.c<RANCH_MAX.c?'사기':'가득'}</button>`)+
+      row('🐄',`젖소 ${R.w}/${RANCH_MAX.w}마리`,'하루에 우유 1~2개를 줘요',`<span class="pr">${won(RANCH_P.w)}</span><button class="main" data-svc="rbuy_w" ${R.w<RANCH_MAX.w&&m>=RANCH_P.w?'':'disabled'}>${R.w<RANCH_MAX.w?'사기':'가득'}</button>`)+
+      '<div class="small" style="padding:6px 4px;color:#555">🍳 달걀은 불에 구우면 계란 프라이 · 🥞 팬케이크, 🍰 케이크, 🍮 푸딩, 🧀 치즈는 빵집 오븐에서 만들어요</div>'}}
   else if(k==='well'){const w=Math.ceil((lastWater+20000-Date.now())/1000);h=row('💧','시원한 물 마시기','배가 반 칸 차요 · 20초마다 한 번, 무료',`<button class="main" data-svc="water" ${w>0?'disabled':''}>${w>0?w+'초 뒤에':'마시기'}</button>`)}
   else if(k==='cafe')h=row('☕','따뜻한 커피','배가 1칸 차고, 3분 동안 25% 빨리 걸어요',`<span class="pr">${won(60)}</span><button class="main" data-svc="coffee">마시기</button>`);
   else if(k==='library'){const l=svcLeft('book',1);h=row('📖','책 읽기','5분 동안 광석 캐기·나무 베기가 40% 빨라져요 · 하루 1번, 무료',`<button class="main" data-svc="book" ${l>0?'':'disabled'}>${l>0?'읽기':'내일 또 와요'}</button>`)}
@@ -1763,6 +1786,8 @@ let lastWater=0;
 function svcClick(sv){
   if(sv==='water'){if(Date.now()-lastWater<20000)return;lastWater=Date.now();food=Math.min(MAXF,food+1);renderHunger();saveInv();beep(500,300,.15,'sine',.05);toast('💧 시원한 물을 마셨어요');renderSvc('well');return}
   if(sv==='ranch'){send('svc',{s:'ranch',id:lastUseId});beep(600,800,.08,'sine',.04);return}
+  if(sv==='rbuy_c'||sv==='rbuy_w'){send('svc',{s:'rbuy',a:sv.slice(-1),id:lastUseId});coin();return}
+  if(sv.startsWith('bk_')){const r=BAKE.find(r=>'bk_'+r.k===sv);if(!r||!Object.entries(r.need).every(([kk,n])=>invCount(kk)>=n))return;for(const [kk,n] of Object.entries(r.need))invRemove(kk,n);giveMe(r.k,1,true);renderInv();saveInv();ding(2);toast(`${ITEMS[r.k].ic} ${ITEMS[r.k].n} 완성!`);renderSvc('bakery');return}
   if(sv==='bread'){if(invCount('wheat')<2)return;invRemove('wheat',2);giveMe('bread',1,true);renderInv();saveInv();ding(2);toast('🍞 빵이 구워졌어요!');renderSvc('bakery');return}
   if(sv==='bpotato'){if(invCount('potato')<1)return;invRemove('potato',1);giveMe('bpotato',1,true);renderInv();saveInv();ding(2);toast('🥔 구운 감자 완성!');renderSvc('bakery');return}
   if(sv==='work'){if(workEnd>Date.now())return;workEnd=Date.now()+8000;clearInterval(workT);workT=setInterval(()=>{if(winKind!=='office'){clearInterval(workT);workEnd=0;return}if(Date.now()>=workEnd){clearInterval(workT);workEnd=0;send('svc',{s:'work'})}renderSvc('office')},500);renderSvc('office');return}
@@ -1987,7 +2012,7 @@ const myLove=()=>{const P=W&&W.pl[me.name];return P&&P.dt&&W.qn&&W.qn[P.dt]?P.dt
 const loveOf=hid=>{for(const n in (W.pl||{}))if(W.pl[n].dt===hid)return n;return null};   // 호감도 40이 되면 집에 들어갈 수 있어요
 const qMix=t=>{let h=qHash(t);h^=h>>>15;h=Math.imul(h,0x2c1b3c6d)>>>0;h^=h>>>12;h=Math.imul(h,0x297a2d39)>>>0;h^=h>>>15;return h>>>0};
 const qHasQ=hid=>true;   // 모두 부탁이 있어요
-const LIKE_POOL=['apple','bread','f1','cpork','cbeef','cchicken','cmutton','carrot','bpotato','o2','o3','wood','wheat'];
+const LIKE_POOL=['cake','pancake','cheese','apple','bread','f1','cpork','cbeef','cchicken','cmutton','carrot','bpotato','o2','o3','wood','wheat'];
 const qLikes=hid=>{const h=qMix(hid+'like'),a=LIKE_POOL[h%LIKE_POOL.length];let b=LIKE_POOL[(h>>>7)%LIKE_POOL.length];if(b===a)b=LIKE_POOL[(h%LIKE_POOL.length+1)%LIKE_POOL.length];return[a,b]};
 const qaOf=(name,hid)=>((W.pl[name]||{}).qa||{})[hid]|0;
 const heartsTxt=p=>'💗'.repeat(Math.floor(p/20))+'🤍'.repeat(5-Math.floor(p/20));
@@ -2126,14 +2151,17 @@ function updDrops(dt){const now=Date.now();
 
 // 소리
 let AC=null,soundOn=store.get('umSound')!=='0';
-function beep(f1,f2,dur,type,vol,delay=0){if(!soundOn)return;try{AC=AC||new AudioContext();const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur+.02)}catch(e){}}
+// 아이폰은 전화·다른 앱 다녀오면 소리가 멈춰요 → 다시 깨워요 (안 되면 새로 만들어요)
+function wakeAudio(){if(!soundOn)return;try{if(AC&&AC.state==='closed')AC=null;AC=AC||new AudioContext();if(AC.state!=='running')AC.resume().catch(()=>{AC=null})}catch(e){AC=null}}
+for(const ev of['touchstart','pointerdown','keydown'])addEventListener(ev,wakeAudio,{capture:true,passive:true});document.addEventListener('visibilitychange',()=>{if(!document.hidden)wakeAudio()});
+function beep(f1,f2,dur,type,vol,delay=0){if(!soundOn)return;try{AC=AC||new AudioContext();if(AC.state!=='running')wakeAudio();const t=AC.currentTime+delay,o=AC.createOscillator(),g=AC.createGain();o.type=type;o.frequency.setValueAtTime(f1,t);o.frequency.exponentialRampToValueAtTime(f2,t+dur);g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.001,t+dur);o.connect(g).connect(AC.destination);o.start(t);o.stop(t+dur+.02)}catch(e){}}
 const tock=()=>beep(380+Math.random()*80,90,.08,'square',.06);
 const thud=()=>beep(140,60,.12,'sine',.08);
 const ding=t=>{beep(660+t*90,660+t*90,.18,'sine',.12);beep(990+t*120,990+t*120,.25,'sine',.1,.09)};
 const coin=()=>{beep(988,988,.1,'square',.05);beep(1319,1319,.3,'square',.05,.08)};
 function renderSound(){$('sound').textContent=soundOn?'🔊 소리':'🔇 소리'}
 $('wardbtn').addEventListener('click',()=>{if(!W)return;if(winKind)closeWin();openWin('ward')});
-$('sound').addEventListener('click',()=>{soundOn=!soundOn;store.set('umSound',soundOn?'1':'0');renderSound()});renderSound();
+$('sound').addEventListener('click',()=>{soundOn=!soundOn;store.set('umSound',soundOn?'1':'0');renderSound();if(soundOn){AC=null;wakeAudio();setTimeout(()=>beep(660,880,.12,'sine',.06),50)}});renderSound();
 
 // ---------- 중계 서버 ----------
 let nets=[],seen=new Set(),onMsg=null,timers=[];
@@ -2306,7 +2334,12 @@ function act(id,a,v){
     if(sv==='beer'){if(P.m<60){no('돈이 모자라요');return}P.m-=60;commit([]);ok('🍺 캬~! 체력이 4 찼어요. 조금 어질어질해요')}
     else if(sv==='snack'){if(P.m<80){no('돈이 모자라요');return}P.m-=80;commit([]);ok('🍢 맛있게 먹었어요! 배가 찼어요')}
     else if(sv==='ranch'){const iid=String(v.id),it=W.items[iid];if(!it||it[0]!=='ranch')return;if(it[4]!==name){no('내 목장만 돌볼 수 있어요');return}if(!lim('ranch:'+iid,1)){no('🐄 오늘은 이미 돌봤어요. 내일 또 와요');return}
-      const k=['beef','pork','chicken','mutton'][Math.floor(Math.random()*4)],n=2+Math.floor(Math.random()*3);giveTo(id,k,n);commit([]);ok(`🐄 목장에서 ${ITEMS[k].ic} ${ITEMS[k].n} ${n}개를 얻었어요`)}
+      const R=ranchOf(iid);let e=0,mk=0;for(let i=0;i<R.c;i++)e+=1+(Math.random()<.5);for(let i=0;i<R.w;i++)mk+=1+(Math.random()<.4);if(e)giveTo(id,'egg',e);if(mk)giveTo(id,'milk',mk);
+      let bonus='';if(Math.random()<.3){const k=['beef','pork','chicken','mutton'][Math.floor(Math.random()*4)],n=1+Math.floor(Math.random()*2);giveTo(id,k,n);bonus=` + ${ITEMS[k].ic} ${ITEMS[k].n} ${n}개`}
+      commit([]);ok(`🧺 목장에서 ${e?'🥚 달걀 '+e+'개 ':''}${mk?'🥛 우유 '+mk+'개':''}${bonus}를 모았어요`)}
+    else if(sv==='rbuy'){const iid=String(v.id),it=W.items[iid],a=v.a==='w'?'w':'c';if(!it||it[0]!=='ranch')return;if(it[4]!==name){no('내 목장에서만 살 수 있어요');return}
+      const R=Object.assign({},ranchOf(iid));if(R[a]>=RANCH_MAX[a]){no('목장이 가득 찼어요');return}if(P.m<RANCH_P[a]){no('돈이 모자라요');return}P.m-=RANCH_P[a];R[a]++;
+      commit([{o:'ranch',id:iid,v:R}]);ok(a==='w'?'🐄 젖소 한 마리가 목장에 왔어요!':'🐔 닭 한 마리가 목장에 왔어요!')}
     else if(sv==='coffee'){if(P.m<60){no('돈이 모자라요');return}P.m-=60;commit([]);ok('☕ 커피를 마셨어요! 3분 동안 빨리 걸어요')}
     else if(sv==='heal'){const miss=Math.max(0,Math.min(MAXHP,MAXHP-(v.hp|0))),c=miss*15;if(!miss)return;if(P.m<c){no(`치료비가 모자라요 (🪙 ${won(c)})`);return}P.m-=c;commit([]);ok('🩺 치료를 받았어요. 다 나았어요!')}
     else if(sv==='book'){if(!lim('book',1)){no('📖 오늘은 이미 책을 읽었어요. 내일 또 와요');return}commit([]);ok('📖 책에서 요령을 배웠어요! 5분 동안 캐기·베기가 빨라져요')}
