@@ -253,7 +253,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='54';
+const VER='55';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -639,8 +639,15 @@ function hall(g,o){
   const dp=bx(pv,1.1,2.18,.08,o.door||MT('planks',0x8a6040),.55,0,0);bx(pv,.08,.08,.14,0xd4af37,.95,1.05,0);
   dp.userData.door=1;g.userData.door=pv;g.userData.hall={hw,hd,t,FH,st};
   if(o.sign){const sg=label(o.sign,o.signBg||'rgba(40,40,40,.85)',o.signFg||'#fff');sg.material.depthTest=true;sg.scale.multiplyScalar(.7);sg.position.set(0,2.55,hd+.25);g.add(sg)}
+  g.userData.hallN=g.children.length;g.userData.hallH=H;
   return{W,D,H,hw,hd,FH};
 }
+function splitInterior(g){const n=g.userData.hallN,hl=g.userData.hall;if(n==null||!hl)return;const ins=new THREE.Group();
+  for(const c of g.children.slice(n)){const p=c.position;if(Math.abs(p.x)<hl.hw-.05&&Math.abs(p.z)<hl.hd-.05&&p.y<g.userData.hallH-.15)ins.add(c)}
+  if(ins.children.length){g.add(ins);g.userData.int=ins}}
+function cullTick(){if(!W)return;for(const id in objs){const g=objs[id],u=g.userData;let I=u.inner&&u.inner.userData.int;
+    if(!I){if(u.indoor===undefined){const it=W.items[id];u.indoor=!!(it&&CK[it[0]]&&CK[it[0]].fine&&insideOf(g.position.x,g.position.z))}if(!u.indoor)continue;I=g}
+    const v=Math.hypot(g.position.x-me.x,g.position.z-me.z)<26;if(I.visible!==v)I.visible=v}}
 const awning=(g,W,hd,y,c)=>{const n=Math.round(W/.65);for(let i=0;i<n;i++)bx(g,W/n,.12,.4,i%2?0xffffff:c,-W/2+(i+.5)*W/n,y,hd+.2)};
 // 상점·건축 사무소 안쪽: 계산대와 점원 (오른쪽 클릭하면 창이 열려요)
 const CLERK_TXT={pub:'🍺 오른쪽 클릭: 한잔하기',shop:'🛒 오른쪽 클릭: 물건 사고팔기',smith:'🔨 오른쪽 클릭: 도구 수리·강화',builder:'📜 오른쪽 클릭: 건물 의뢰',florist:'🌷 오른쪽 클릭: 씨앗·꽃 사기',bakery:'🥖 오른쪽 클릭: 빵 굽기',cafe:'☕ 오른쪽 클릭: 커피 마시기',library:'📖 오른쪽 클릭: 책 읽기',hospital:'🩺 오른쪽 클릭: 치료받기'};
@@ -926,7 +933,7 @@ function makeObj(k,r,seed,x,z,scaf){
     [[1,0],[-1,0],[0,1],[0,-1]].forEach(([dx,dz])=>{const n=x==null?null:kindAt(x+dx,z+dz);nb.road.push(n==='road');nb.flat.push(n==='walk'||n==='plaza')});
     buildRoad(g,nb);
   }else if(scaf){const [fw,fd]=foot(CK[k],r);buildScaffold(g,fw*T,fd*T);g.userData.scaf=1}
-  else{const inner=new THREE.Group();(B[k]||FB[k]||tileB)(inner,seed,k,x,z);if(USE_ALL[k]){const ms=[];inner.traverse(m=>{if(m.isMesh)ms.push(m)});inner.userData.use={kind:k,meshes:ms}}inner.rotation.y=-r*Math.PI/2;g.add(inner);g.userData.inner=inner}
+  else{const inner=new THREE.Group();(B[k]||FB[k]||tileB)(inner,seed,k,x,z);splitInterior(inner);if(USE_ALL[k]){const ms=[];inner.traverse(m=>{if(m.isMesh)ms.push(m)});inner.userData.use={kind:k,meshes:ms}}inner.rotation.y=-r*Math.PI/2;g.add(inner);g.userData.inner=inner}
   return g;
 }
 function buildScaffold(g,w,d){const lg=MT('log');bx(g,w-.2,.06,d-.2,MT('sand'),0,0,0,false);
@@ -1288,7 +1295,7 @@ function wdCache(){if(Date.now()-wdC.t<20000&&wdC.tiles.length)return;wdC.t=Date
 function wdHome(n){wdCache();if(!wdC.homes.length){const t=wdC.tiles[qMix('h'+n.i)%Math.max(1,wdC.tiles.length)];return t?new THREE.Vector3((t[0]+.5)*T-HALF,0,(t[1]+.5)*T-HALF):null}
   const id=wdC.homes[n.sd%wdC.homes.length],g=objs[id],I=g&&g.userData.inner,H=I&&I.userData.hall;
   return H?I.localToWorld(new THREE.Vector3(((n.sd>>>4)%3-1)*.6,0,H.hd+1)):g.position.clone()}
-function wdGoal(n){wdCache();const a=wdC.tiles;if(!a.length)return null;const slot=Math.floor((Date.now()+(W.toff||0))/20000),h=qMix((W.code||'')+':'+n.i+':'+slot),t=a[h%a.length];
+function wdGoal(n){wdCache();const a=wdC.tiles;if(!a.length)return null;const slot=Math.floor((Date.now()+(W.toff||0)+n.i*1700)/20000),h=qMix((W.code||'')+':'+n.i+':'+slot),t=a[h%a.length];
   return new THREE.Vector3((t[0]+.5)*T-HALF+((h>>>8)%9-4)*.15,0,(t[1]+.5)*T-HALF+((h>>>12)%9-4)*.15)}
 const wdOut=n=>{const h=gameHour();return h>=n.lv&&h<n.bk};
 function npcStep(n,dt){const now=Date.now(),out=wdOut(n);
@@ -2013,7 +2020,7 @@ const qnFree=(x,z)=>!blockedAt(x,z,0,.3)&&Math.abs(x)<HALF-1&&Math.abs(z)<HALF-1
 // 벽은 피해서 걸어요. 막히면 옆으로 비켜 돌아가요 (건물을 뚫고 가지 않아요)
 // 길 찾기: 1m 칸으로 나눠 건물을 돌아가는 길을 찾아요 (A*)
 const pathC={t:0,m:new Map()};
-function cellFree(ix,iz){if(Date.now()-pathC.t>15000){pathC.t=Date.now();pathC.m.clear()}const k=ix*1000+iz;let v=pathC.m.get(k);
+function cellFree(ix,iz){if(Date.now()-pathC.t>45000){pathC.t=Date.now();pathC.m.clear()}const k=ix*1000+iz;let v=pathC.m.get(k);
   if(v===undefined){v=ix>1&&iz>1&&ix<2*HALF-2&&iz<2*HALF-2&&!blockedAt(ix-HALF+.5,iz-HALF+.5,0,.38);pathC.m.set(k,v)}return v}
 function findPath(a,b){const C=v=>Math.floor(v+HALF),sx=C(a.x),sz=C(a.z),gx=C(b.x),gz=C(b.z);if(sx===gx&&sz===gz)return[];
   const K=(x,z)=>x*1000+z,g=new Map([[K(sx,sz),0]]),par=new Map(),heap=[[0,sx,sz]],seen=new Set();
@@ -2021,7 +2028,7 @@ function findPath(a,b){const C=v=>Math.floor(v+HALF),sx=C(a.x),sz=C(a.z),gx=C(b.
   const pop=()=>{const t=heap[0],l=heap.pop();if(heap.length){heap[0]=l;let i=0;for(;;){const a=2*i+1,b2=a+1;let m=i;if(a<heap.length&&heap[a][0]<heap[m][0])m=a;if(b2<heap.length&&heap[b2][0]<heap[m][0])m=b2;if(m===i)break;[heap[m],heap[i]]=[heap[i],heap[m]];i=m}}return t};
   const H=(x,z)=>{const dx=Math.abs(x-gx),dz=Math.abs(z-gz);return dx+dz-.59*Math.min(dx,dz)};
   let end=null,best=null,bh=1e9,n=0;
-  while(heap.length&&n<7000){const[,x,z]=pop(),k=K(x,z);if(seen.has(k))continue;seen.add(k);n++;
+  while(heap.length&&n<3500){const[,x,z]=pop(),k=K(x,z);if(seen.has(k))continue;seen.add(k);n++;
     const h=H(x,z);if(h<bh){bh=h;best=k}if(h<1.5&&(cellFree(gx,gz)?x===gx&&z===gz:true)){end=k;break}
     for(const[dx,dz]of[[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const nx=x+dx,nz=z+dz,nk=K(nx,nz);if(seen.has(nk)||!cellFree(nx,nz))continue;
       if(dx&&dz&&(!cellFree(x+dx,z)||!cellFree(x,z+dz)))continue;const ng=g.get(k)+(dx&&dz?1.41:1);if(ng<(g.get(nk)??1e9)){g.set(nk,ng);par.set(nk,k);push([ng+H(nx,nz),nx,nz])}}}
@@ -2029,7 +2036,10 @@ function findPath(a,b){const C=v=>Math.floor(v+HALF),sx=C(a.x),sz=C(a.z),gx=C(b.
   const pts=out.map(k=>({x:Math.floor(k/1000)-HALF+.5,z:k%1000-HALF+.5}));
   return pts.filter((p,i)=>{if(i===0||i===pts.length-1)return true;const a=pts[i-1],c=pts[i+1];return(p.x-a.x)!==(c.x-p.x)||(p.z-a.z)!==(c.z-p.z)})}   // 꺾이는 곳만 남겨요
 // 길을 따라 걷기 (목적지가 바뀌거나 막히면 길을 다시 찾아요)
-function pathWalk(av,o,G,sp,dt){if(!o.pg||Math.hypot(o.pg.x-G.x,o.pg.z-G.z)>.6||o.rp>1.5){o.path=findPath(av.position,G)||[];o.pg={x:G.x,z:G.z};o.rp=0}
+let pathBudget=0,pathFrame=-1;
+function pathWalk(av,o,G,sp,dt){if(pathFrame!==frameN){pathFrame=frameN;pathBudget=2}   // 한 화면에 길 찾기는 두 번까지만
+  if((!o.pg||Math.hypot(o.pg.x-G.x,o.pg.z-G.z)>.6||(o.rp>1.5&&Date.now()-(o.pt||0)>4000))&&pathBudget>0){pathBudget--;o.path=findPath(av.position,G)||[];o.pg={x:G.x,z:G.z};o.rp=0;o.pt=Date.now()}
+  o.path=o.path||[];
   let T=o.path[0]||G;while(o.path.length&&Math.hypot(T.x-av.position.x,T.z-av.position.z)<.5){o.path.shift();T=o.path[0]||G}
   const r=qnWalk(av,T,sp);if(r===-1)o.rp=(o.rp||0)+dt;else o.rp=0;return o.path.length&&r===0?1:r}
 function qnWalk(av,P,sp){const u=av.userData;let dx=P.x-av.position.x,dz=P.z-av.position.z;const gd=Math.hypot(dx,dz);if(gd<.25)return 0;dx/=gd;dz/=gd;const st=Math.min(sp,gd);
@@ -2660,7 +2670,7 @@ function frame(){
       let d=m.tr-av.rotation.y;d=Math.atan2(Math.sin(d),Math.cos(d));av.rotation.y+=d*km;animMon(av,Math.hypot(av.position.x-px,av.position.z-pz)>.004,dt);
       if(av.scale.x>1)av.scale.setScalar(Math.max(1,av.scale.x-dt*.8));
       const u=av.userData,max=MONS[m.t].hp;u.hb.visible=m.hp<max;if(u.hb.visible){const r=clamp(m.hp/max,0,1);u.hf.scale.x=r;u.hf.position.x=-(1-r)*.39;tmpQ.copy(av.quaternion).invert().multiply(camera.quaternion);u.hb.quaternion.copy(tmpQ)}}
-    for(const n of npcs)npcStep(n,dt);qnStep(dt);if(sleeping&&sunS()>=0)wakeUp(false);if(sleeping)keys.clear();if(frameN%30===0)nearTick();if(frameN%10===0)cookTick();
+    for(const n of npcs)npcStep(n,dt);qnStep(dt);if(sleeping&&sunS()>=0)wakeUp(false);if(sleeping)keys.clear();if(frameN%30===0)nearTick();if(frameN%20===7)cullTick();if(frameN%10===0)cookTick();
     const sa=ph*Math.PI*2;sun.position.set(me.x+Math.cos(sa)*50,Math.max(15,Math.sin(sa)*70+20),me.z+30);sun.target.position.set(me.x,0,me.z);
     updateHover();updateGhost();
   }else{
