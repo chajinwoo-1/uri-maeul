@@ -206,6 +206,7 @@ body.touch.portrait.ingame #rotate{display:flex}
   </div>
   <div id="topr">
     <div id="clock" class="panel">☀️ 낮</div>
+    <button class="panel" id="wardbtn">👕 옷장</button>
     <button class="panel" id="sound">🔊 소리</button>
     <button class="panel" id="helpbtn">조작법</button>
     <button class="panel hide" id="backup">백업 내려받기</button>
@@ -250,7 +251,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='44';
+const VER='45';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -368,18 +369,18 @@ const ORES=[
 const PICKS=[
   {n:'낡은 곡괭이',c:0x8b6a45,cost:0,dur:60},
   {n:'구리 곡괭이',c:0xe07b39,cost:800,dur:150},
-  {n:'철 곡괭이',c:0xd6dadf,cost:3000,dur:300},
-  {n:'금 곡괭이',c:0xf5c518,cost:9000,dur:500},
-  {n:'에메랄드 곡괭이',c:0x17d36b,cost:25000,dur:1200},
+  {n:'철 곡괭이',c:0xd6dadf,cost:3000,dur:200},
+  {n:'금 곡괭이',c:0xf5c518,cost:9000,dur:320},
+  {n:'에메랄드 곡괭이',c:0x17d36b,cost:25000,dur:700},
 ];
 
 // 검: 공격력
 const SWORDS=[
   {n:'나무 검',c:0xa07a4a,dmg:4,cost:100,dur:60},
   {n:'돌 검',c:0x9a9a9a,dmg:5,cost:400,dur:130},
-  {n:'철 검',c:0xe0e4e8,dmg:7,cost:1500,dur:250},
-  {n:'금 검',c:0xf5c518,dmg:8,cost:4000,dur:400},
-  {n:'에메랄드 검',c:0x17d36b,dmg:11,cost:12000,dur:1000},
+  {n:'철 검',c:0xe0e4e8,dmg:7,cost:1500,dur:170},
+  {n:'금 검',c:0xf5c518,dmg:8,cost:4000,dur:260},
+  {n:'에메랄드 검',c:0x17d36b,dmg:11,cost:12000,dur:600},
 ];
 // 몬스터 (밤에만 나와요)
 const MONS=[
@@ -416,13 +417,22 @@ Object.assign(ITEMS,{
   cmutton:{n:'구운 양고기',ic:'🍖',stack:64,food:8,sell:35,col:0x8a3a28,cooked:1},
 });
 // 낚싯대: 좋을수록 귀한 물고기가 잘 물어요
-const RODS=[{n:'나무 낚싯대',c:0xa07a4a,cost:150,dur:80,luck:0},{n:'철 낚싯대',c:0xd6dadf,cost:1500,dur:200,luck:1},{n:'황금 낚싯대',c:0xf5c518,cost:6000,dur:400,luck:2}];
+const RODS=[{n:'나무 낚싯대',c:0xa07a4a,cost:150,dur:80,luck:0},{n:'철 낚싯대',c:0xd6dadf,cost:1500,dur:140,luck:1},{n:'황금 낚싯대',c:0xf5c518,cost:6000,dur:260,luck:2}];
 // 도끼: pw 가 클수록 나무를 적게 때려도 넘어가요 (나무 체력 12)
-const AXES=[{n:'나무 도끼',c:0xa07a4a,cost:100,dur:80,pw:2,dmg:3},{n:'돌 도끼',c:0x9a9a9a,cost:400,dur:150,pw:3,dmg:4},{n:'철 도끼',c:0xe0e4e8,cost:1500,dur:300,pw:4,dmg:5},{n:'금 도끼',c:0xf5c518,cost:4000,dur:500,pw:5,dmg:6},{n:'에메랄드 도끼',c:0x17d36b,cost:12000,dur:1200,pw:6,dmg:8}];
+const AXES=[{n:'나무 도끼',c:0xa07a4a,cost:100,dur:80,pw:2,dmg:3},{n:'돌 도끼',c:0x9a9a9a,cost:400,dur:150,pw:3,dmg:4},{n:'철 도끼',c:0xe0e4e8,cost:1500,dur:200,pw:4,dmg:5},{n:'금 도끼',c:0xf5c518,cost:4000,dur:320,pw:5,dmg:6},{n:'에메랄드 도끼',c:0x17d36b,cost:12000,dur:700,pw:6,dmg:8}];
 AXES.forEach((a,i)=>ITEMS['ax'+i]={n:a.n,ic:'🪓',stack:1,axe:i,pw:a.pw,dmg:a.dmg,price:up(a.cost),col:a.c,dur:a.dur});
 ITEMS.wood={n:'원목',ic:'🪵',stack:64,sell:6,col:0x8a6040};
+// 옷: 사서 갈아입어요 (s 윗옷 · p 바지 · h 모자)
+const CLOTHES=[['ts_w','흰 티셔츠','s',0xf4f4f4,300],['ts_r','빨간 티셔츠','s',0xd63a3a,300],['ts_b','파란 티셔츠','s',0x2f6fd6,300],['ts_p','분홍 티셔츠','s',0xf29ac0,300],
+  ['hd_y','노란 후드티','s',0xf2c230,700,{hood:1}],['hd_g','초록 후드티','s',0x3fa34d,700,{hood:1}],['hd_k','회색 후드티','s',0x8a8f98,700,{hood:1}],['st','줄무늬 티셔츠','s',0xffffff,900,{stripe:0x2b5fb0}],['suit','검은 정장','s',0x22252b,2500,{suit:1}],
+  ['pt_j','청바지','p',0x3a5a9a,300],['pt_k','검은 바지','p',0x1e1e22,300],['pt_c','베이지 면바지','p',0xc8b08a,400],['pt_s','빨간 반바지','p',0xd63a3a,500,{short:1}],['pt_g','초록 반바지','p',0x4a8a3a,500,{short:1}],
+  ['ht_c','빨간 야구모자','h',0xd63a3a,600,{cap:1}],['ht_n','파란 야구모자','h',0x2f5fb0,600,{cap:1}],['ht_s','밀짚모자','h',0xe8cf7a,800,{straw:1}],['ht_b','털모자','h',0x3f6fd0,700,{beanie:1}],['ht_k','황금 왕관','h',0xf5c518,8000,{crown:1}]];
+const CL_IC={s:'👕',p:'👖',h:'🧢'},CL_SLOT={s:'윗옷',p:'바지',h:'모자'};
+CLOTHES.forEach(([k,n,sl,c,p,x])=>ITEMS['cl_'+k]={n,ic:CL_IC[sl],stack:1,cloth:sl,col:c,price:p,x:x||{}});
+const CLOTH_K=CLOTHES.map(c=>'cl_'+c[0]);
+const clOf=(k,sl)=>{const d=ITEMS[k];return d&&d.cloth===sl?d:null};
 // 농사: 씨앗을 밭에 심으면 시간이 지나 자라요 (secs 초)
-const CROPS={wheat:{n:'밀',ic:'🌾',secs:150,seed:'s_wheat',out:'wheat',on:[1,2],sn:[1,3],col:0xe8c24a},carrot:{n:'당근',ic:'🥕',secs:200,seed:'s_carrot',out:'carrot',on:[2,3],sn:[0,1],col:0xf08a24},potato:{n:'감자',ic:'🥔',secs:200,seed:'s_potato',out:'potato',on:[2,3],sn:[0,1],col:0xc8a060}};
+const CROPS={wheat:{n:'밀',ic:'🌾',secs:300,seed:'s_wheat',out:'wheat',on:[1,2],sn:[1,3],col:0xe8c24a},carrot:{n:'당근',ic:'🥕',secs:200,seed:'s_carrot',out:'carrot',on:[2,3],sn:[0,1],col:0xf08a24},potato:{n:'감자',ic:'🥔',secs:200,seed:'s_potato',out:'potato',on:[2,3],sn:[0,1],col:0xc8a060}};
 Object.assign(ITEMS,{
   s_wheat:{n:'밀 씨앗',ic:'🌱',stack:64,price:10,col:0x9ac24a,seed:'wheat'},
   s_carrot:{n:'당근 씨앗',ic:'🌱',stack:64,price:20,col:0xf0a050,seed:'carrot'},
@@ -1018,13 +1028,22 @@ function face(g,look,hair,seed=0){const H=hair,F=.245,dark=0x222222,skin=0xf2c9a
   else{   // 평범한
     bx(g,.5,.14,.5,H,0,1.66,0);bx(g,.5,.3,.1,H,0,1.42,-.21);
     bx(g,.09,.07,.02,dark,-.11,1.5,F);bx(g,.09,.07,.02,dark,.11,1.5,F);bx(g,.12,.03,.02,0x8a4a3a,0,1.35,F)}}
-function avatar(color,name,sc=1,held=null,look=0,hair=null,seed=0){
-  const g=new THREE.Group(),c=new THREE.Color(color).getHex();
-  const leg=x=>{const p=new THREE.Group();p.position.set(x,.62,0);bx(p,.22,.62,.24,0x2d3a5a,0,-.62,0);g.add(p);return p};
-  const arm=x=>{const p=new THREE.Group();p.position.set(x,1.25,0);bx(p,.18,.58,.2,c,0,-.58,0);bx(p,.17,.12,.19,0xf2c9a0,0,-.68,0);g.add(p);return p};
+function avatar(color,name,sc=1,held=null,look=0,hair=null,seed=0,wr=''){
+  const g=new THREE.Group(),c0=new THREE.Color(color).getHex();
+  const ww=String(wr||'').split(','),Sd=clOf(ww[0],'s'),Pd=clOf(ww[1],'p'),Hd=clOf(ww[2],'h'),c=Sd?Sd.col:c0,pc=Pd?Pd.col:0x2d3a5a,SK=0xf2c9a0;
+  const leg=x=>{const p=new THREE.Group();p.position.set(x,.62,0);if(Pd&&Pd.x.short){bx(p,.23,.3,.25,pc,0,-.3,0);bx(p,.2,.32,.22,SK,0,-.62,0)}else bx(p,.22,.62,.24,pc,0,-.62,0);g.add(p);return p};
+  const arm=x=>{const p=new THREE.Group();p.position.set(x,1.25,0);bx(p,.18,.58,.2,c,0,-.58,0);if(Sd&&Sd.x.stripe)for(let i=0;i<2;i++)bx(p,.19,.06,.21,Sd.x.stripe,0,-.48+i*.2,0);bx(p,.17,.12,.19,0xf2c9a0,0,-.68,0);g.add(p);return p};
   const L=leg(-.12),R=leg(.12),AL=arm(-.37),AR=arm(.37);
   bx(g,.52,.66,.3,c,0,.6,0);bx(g,.48,.48,.48,0xf2c9a0,0,1.28,0);
-  face(g,look|0,hair??new THREE.Color(c).multiplyScalar(.45).getHex(),seed|0);
+  if(Sd){const X=Sd.x;if(X.stripe)for(let i=0;i<3;i++)bx(g,.53,.07,.31,X.stripe,0,.68+i*.2,0);
+    if(X.hood){bx(g,.44,.16,.14,new THREE.Color(c).multiplyScalar(.82).getHex(),0,1.12,-.2);for(const x of[-.08,.08])bx(g,.03,.16,.02,0xffffff,x,.98,.155)}
+    if(X.suit){bx(g,.16,.5,.02,0xffffff,0,.76,.151);bx(g,.06,.42,.025,0xc0392b,0,.8,.158)}}
+  face(g,look|0,hair??new THREE.Color(c0).multiplyScalar(.45).getHex(),seed|0);
+  if(Hd){const X=Hd.x,hc=Hd.col;
+    if(X.cap){bx(g,.54,.16,.54,hc,0,1.7,0);bx(g,.4,.04,.24,hc,0,1.7,.36)}
+    else if(X.straw){bx(g,.84,.04,.84,hc,0,1.68,0);bx(g,.5,.2,.5,hc,0,1.7,0);bx(g,.51,.05,.51,0xc0392b,0,1.73,0)}
+    else if(X.beanie){bx(g,.54,.2,.54,hc,0,1.66,0);bx(g,.55,.07,.55,0xffffff,0,1.64,0);bx(g,.13,.12,.13,0xffffff,0,1.86,0)}
+    else if(X.crown){bx(g,.5,.1,.5,hc,0,1.74,0);for(const [x,z] of[[-.2,-.2],[.2,-.2],[-.2,.2],[.2,.2],[0,.2]])bx(g,.08,.14,.08,hc,x,1.84,z);bx(g,.07,.07,.03,0xd8324a,0,1.78,.255)}}
   g.scale.setScalar(sc);g.userData={L,R,AL,AR,ph:0,hk:null};
   if(held)setAvatarHeld(g,held);
   if(name){const s=label(name,'rgba(20,30,40,.6)','#fff');s.position.y=2.25;g.add(s);g.userData.tag=s}
@@ -1418,6 +1437,7 @@ function updateGhost(){
 
 // ---------- 창: 가방 · 상점 · 팔기 · 건축 사무소 ----------
 const STORE_TABS=[['🔨 도구',['pk0','pk1','pk2','pk3','pk4','sw0','sw1','sw2','sw3','sw4','ax0','ax1','ax2','ax3','ax4','rod0','rod1','rod2']],['🌱 농사',['farm','s_wheat','s_carrot','s_potato']],['🌳 길·자연',CAT.filter(c=>c.c==='길·자연').map(c=>c.k)],['💡 꾸미기',CAT.filter(c=>c.c==='꾸미기').map(c=>c.k)],['🛋️ 가구',CAT.filter(c=>c.c==='가구').map(c=>c.k)],['🍳 주방',CAT.filter(c=>c.c==='주방').map(c=>c.k)],['🛁 욕실',CAT.filter(c=>c.c==='욕실').map(c=>c.k)],['🟫 타일',CAT.filter(c=>c.c==='타일').map(c=>c.k)],['💰 팔기',null]];
+STORE_TABS.splice(STORE_TABS.length-1,0,['👕 옷',CLOTH_K]);   // 맨 끝(팔기 칸) 앞에 넣어요
 const STORE_K=new Set(STORE_TABS.flatMap(t=>t[1]||[]));
 let shopTab=0;
 function openWin(kind){
@@ -1468,14 +1488,37 @@ function renderShop(){
   if(kind==='quest'){renderQuest();return}
   if(kind==='builder'){renderBuilder();return}
   if(kind==='smith'){renderSmith();return}
+  if(kind==='ward'){$('shoptitle').textContent='👕 내 옷장';$('shoptabs').innerHTML='';$('shoplist').innerHTML=wardHTML(false);mountPv();return}
   if(SVC_T[kind]){renderSvc(kind);return}
   $('shoptitle').textContent=kind==='sell'?'💰 매입소':'🏪 상점';
   $('shoptabs').innerHTML=kind==='sell'?'':STORE_TABS.map((t,i)=>`<button data-t="${i}" class="${i===shopTab?'on':''}">${t[0]}</button>`).join('');
   const list=STORE_TABS[shopTab][1];
+  if(list===CLOTH_K){$('shoplist').innerHTML=wardHTML(true);mountPv();return}
   if(!list){const ks=[...new Set(inv.filter(Boolean).map(s=>s[0]))].filter(k=>sellOf(k)>0);
     $('shoplist').innerHTML=ks.length?ks.map(k=>{const d=itemDef(k),n=invCount(k);return`<div class="row"><span class="ic">${d.ic}</span><span class="nm">${esc(d.n)} <b>${n}개</b><small>하나에 ${won(sellOf(k))}</small></span><span class="pr">${won(sellOf(k)*n)}</span><button data-sell="${k}" data-n="1">1개 팔기</button><button class="main" data-sell="${k}" data-n="${n}">모두 팔기</button></div>`}).join(''):'<div class="empty">팔 수 있는 게 없어요. 광석을 캐거나 몬스터를 잡아 보세요</div>';return}
   $('shoplist').innerHTML=list.map(k=>{const d=itemDef(k);const poor=myMoney()<d.price;return`<div class="row"><span class="ic">${d.ic}</span><span class="nm">${esc(d.n)}<small>${itemInfo(k)}</small></span><span class="pr">${won(d.price)}</span><button class="main" data-buy="${k}" data-n="1" ${poor?'disabled':''}>사기</button>${d.stack>1?`<button data-buy="${k}" data-n="10" ${myMoney()<d.price*10?'disabled':''}>10개</button>`:''}</div>`}).join('');
 }
+// ---------- 옷 · 옷장 ----------
+function myWear(){return(W&&W.pl[me.name]&&W.pl[me.name].wr)||{}}
+function wearStr(){const r=myWear();return[r.s||'',r.p||'',r.h||''].join(',')}
+function wardHTML(all){const P=(W&&W.pl[me.name])||{},own=Array.isArray(P.cl)?P.cl:[],wr=myWear();
+  const ks=all?CLOTH_K:CLOTH_K.filter(k=>own.includes(k));
+  let h=`<div id="wardpv" style="display:flex;justify-content:center;margin:2px 0 6px"></div>`;
+  if(!all)h+=`<div class="row"><span class="ic">🛒</span><span class="nm">옷은 상점의 <b>👕 옷</b> 칸에서 사요<small>산 옷은 언제든 여기(👕 옷장)에서 갈아입을 수 있어요</small></span></div>`;
+  for(const sl of['s','p','h']){const list=ks.filter(k=>ITEMS[k].cloth===sl);if(!list.length&&all)continue;
+    h+=`<div class="row"><span class="ic">${CL_IC[sl]}</span><span class="nm"><b>${CL_SLOT[sl]}</b><small>${wr[sl]?'입은 옷: '+esc(ITEMS[wr[sl]]?.n||''):'기본 옷을 입고 있어요'}</small></span>${wr[sl]?`<button data-wear="" data-s="${sl}">벗기</button>`:''}</div>`;
+    for(const k of list){const d=ITEMS[k],o=own.includes(k),on=wr[sl]===k,sw=`<span style="display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:4px;background:#${d.col.toString(16).padStart(6,'0')}"></span>`;
+      h+=`<div class="row"><span class="ic">${d.ic}</span><span class="nm">${sw}${esc(d.n)}<small>${on?'지금 입고 있어요':o?'내 옷':''}</small></span>`+
+        (o?(on?`<button data-wear="" data-s="${sl}">벗기</button>`:`<button class="main" data-wear="${k}" data-s="${sl}">입기</button>`):`<span class="pr">${won(d.price)}</span><button class="main" data-clbuy="${k}" ${myMoney()<d.price?'disabled':''}>사서 입기</button>`)+`</div>`}}
+  return h}
+let pvR=null,pvS=null,pvC=null,pvAv=null,pvKey='',pvT=0;
+function mountPv(){const host=$('wardpv');if(!host)return;
+  if(!pvR){try{pvR=new THREE.WebGLRenderer({antialias:true,alpha:true})}catch(e){return}pvR.setPixelRatio(Math.min(2,devicePixelRatio||1));pvR.setSize(130,170);
+    pvS=new THREE.Scene();pvS.add(new THREE.AmbientLight(0xffffff,1.6));const dl=new THREE.DirectionalLight(0xffffff,2.2);dl.position.set(2,3,4);pvS.add(dl);
+    pvC=new THREE.PerspectiveCamera(32,130/170,.1,20);pvC.position.set(0,1.15,4.1);pvC.lookAt(0,.95,0);pvR.domElement.style.cssText='background:radial-gradient(#fff8 30%,#0000 70%);border-radius:10px'}
+  const key=wearStr()+'|'+me.color+'|'+me.face;if(key!==pvKey||!pvAv){if(pvAv)pvS.remove(pvAv);pvAv=avatar(me.color,null,1,null,me.face|0,null,me.name.length*7,wearStr());scene.remove(pvAv);pvS.add(pvAv);pvKey=key}
+  host.appendChild(pvR.domElement);
+  if(!pvT)pvT=setInterval(()=>{if(!pvR||!document.body.contains(pvR.domElement)||!winKind){clearInterval(pvT);pvT=0;return}pvAv.rotation.y+=.03;pvR.render(pvS,pvC)},40);pvR.render(pvS,pvC)}
 // ---------- 건물마다 쓸모 ----------
 const USE_TXT={shop:'🛒 오른쪽 클릭(F): 상점',builder:'📜 오른쪽 클릭(F): 건물 의뢰',smith:'⚒️ 오른쪽 클릭(F): 도구 수리·강화',florist:'🌷 오른쪽 클릭(F): 꽃집 (씨앗·꽃 사기)',bakery:'🥖 오른쪽 클릭(F): 빵집 오븐',cafe:'☕ 오른쪽 클릭(F): 커피 마시기',library:'📖 오른쪽 클릭(F): 책 읽기',hospital:'🩺 오른쪽 클릭(F): 치료받기',barn:'📦 오른쪽 클릭(F): 헛간 창고',
   fountain:'⛲ 오른쪽 클릭(F): 동전 던지기',play:'🛝 놀이터 · 안에서는 점프가 아주 높아요',statue:'✨ 황금 광장 · 근처에 있으면 체력이 차요',lighthouse:'🗼 등대 · 근처엔 밤 몬스터가 안 생겨요',clock:'🕰️ 오른쪽 클릭(F): 시간 보기',office:'💼 오른쪽 클릭(F): 아르바이트',school:'🏫 오른쪽 클릭(F): 수업 듣기'};
@@ -1551,6 +1594,8 @@ $('shoplist').addEventListener('click',e=>{const b=e.target.closest('button');if
   if(b.dataset.gift){const hid=openQn,sl=held(),d=itemDef(sl?.[0]);if(!d||d.dur)return;const k=sl[0];takeHeld(1);renderInv();saveInv();send('gift',{h:hid,k});beep(700,900,.1,'sine',.04);setTimeout(()=>{if(winKind==='quest')renderQuest()},500);return}
   if(b.dataset.qdo){const hid=openQn,P=W.pl[me.name]||{},done=(P.qd&&P.qd[hid])|0,Q=questFor(me.name,hid,done);if(invCount(Q.k)<Q.n)return;invRemove(Q.k,Q.n);send('quest',{h:hid,c:done,k:Q.k,q:Q.n});ding(3);return}
   if(!isHost&&!netUp()){toast('인터넷 연결이 끊겼어요');return}
+  if(b.dataset.clbuy){const k=b.dataset.clbuy,d=itemDef(k);if(!d||!d.cloth)return;if(myMoney()<d.price){toast('돈이 모자라요');return}send('cloth',{k});coin();return}
+  if(b.dataset.wear!=null){send('wear',{s:b.dataset.s,k:b.dataset.wear});beep(500,700,.08,'sine',.04);return}
   if(b.dataset.buy){const k=b.dataset.buy,n=+b.dataset.n,d=itemDef(k);if(myMoney()<d.price*n){toast('돈이 모자라요');return}if(invRoom(k)<n){toast('가방에 자리가 없어요');return}send('buy',{k,q:n});coin()}
   else if(b.dataset.sell){const k=b.dataset.sell,n=Math.min(+b.dataset.n,invCount(k));if(n<1)return;invRemove(k,n);send('sell',{k,q:n});coin();toast(`${itemDef(k).ic} ${n}개를 팔아 ${won(sellOf(k)*n)}을 벌었어요`)}
   else if(b.dataset.order){const k=b.dataset.order;if(myMoney()<CK[k].p){toast('돈이 모자라요');return}if(invRoom('b:'+k)<1){toast('가방에 자리가 없어요');return}const m=matOf(k);if(!haveMats(m)){toast('재료(원목·돌)가 모자라요. 🪓 나무를 베고 ⛏️ 돌을 캐 오세요');return}takeMats(m);send('order',{k,mat:m});coin()}
@@ -1803,6 +1848,7 @@ const thud=()=>beep(140,60,.12,'sine',.08);
 const ding=t=>{beep(660+t*90,660+t*90,.18,'sine',.12);beep(990+t*120,990+t*120,.25,'sine',.1,.09)};
 const coin=()=>{beep(988,988,.1,'square',.05);beep(1319,1319,.3,'square',.05,.08)};
 function renderSound(){$('sound').textContent=soundOn?'🔊 소리':'🔇 소리'}
+$('wardbtn').addEventListener('click',()=>{if(!W)return;if(winKind)closeWin();openWin('ward')});
 $('sound').addEventListener('click',()=>{soundOn=!soundOn;store.set('umSound',soundOn?'1':'0');renderSound()});renderSound();
 
 // ---------- 중계 서버 ----------
@@ -1826,8 +1872,9 @@ function onAll(d){
   if(typeof d.id!=='string'||d.id===MYID)return;const id=d.id.slice(0,20);
   if(d.t==='pos'){
     let o=others[id];const name=String(d.n||'').slice(0,10)||'이름 없음',color=/^#[0-9a-f]{6}$/i.test(d.c)?d.c:'#888888';
-    if(o&&(d.f|0)!==o.f){scene.remove(o.av);o.av=avatar(color,name,1,null,clamp(d.f|0,0,3),null,name.length*7);o.f=d.f|0;o.av.position.set(o.x,o.y||0,o.z)}
-    if(!o){o=others[id]={name,color,f:d.f|0,x:+d.x||0,z:+d.z||0,y:0,ry:+d.ry||0,hp:MAXHP,av:avatar(color,name,1,null,clamp(d.f|0,0,3),null,name.length*7)};logMsg(`${esc(name)} 님이 마을에 왔어요`,true);hud()}
+    const wr=String(d.w||'').slice(0,40);
+    if(o&&((d.f|0)!==o.f||wr!==o.w)){scene.remove(o.av);o.av=avatar(color,name,1,null,clamp(d.f|0,0,3),null,name.length*7,wr);o.f=d.f|0;o.w=wr;o.av.position.set(o.x,o.y||0,o.z);o.av.userData.hk=null}
+    if(!o){o=others[id]={name,color,f:d.f|0,w:wr,x:+d.x||0,z:+d.z||0,y:0,ry:+d.ry||0,hp:MAXHP,av:avatar(color,name,1,null,clamp(d.f|0,0,3),null,name.length*7,wr)};logMsg(`${esc(name)} 님이 마을에 왔어요`,true);hud()}
     o.tx=clamp(+d.x||0,-HALF,HALF);o.tz=clamp(+d.z||0,-HALF,HALF);o.ty=clamp(+d.y||0,0,12);o.tr=+d.ry||0;o.mv=!!d.mv;o.mi=!!d.mi;o.last=Date.now();
     const hp=clamp(d.hp??MAXHP,0,MAXHP);if(hp!==o.hp){o.hp=hp;hud()}o.av.visible=hp>0;setAvatarHeld(o.av,itemDef(d.h)?d.h:null);
   }else if(d.t==='chat'){const o=others[id];showChat(id,o?o.name:String(d.n||'').slice(0,10),o?o.color:'#888',String(d.text||'').slice(0,60))}
@@ -2028,6 +2075,12 @@ function act(id,a,v){
   }else if(a==='order'){
     const c=CK[v.k];if(!isBld(c)||c.noOrder)return;if(P.m<c.p){no('돈이 모자라요');return}if(!matsOk(v.mat,matOf(c.k))){no('재료(원목·돌)가 모자라요');return}P.m-=c.p;commit([]);giveTo(id,'b:'+c.k,1);
     if(id===MYID)toast(`📜 ${c.n} 의뢰서를 받았어요. 손에 들고 지을 곳에 오른쪽 클릭하세요`);
+  }else if(a==='cloth'){
+    const k=String(v.k),d=ITEMS[k];if(!d||!d.cloth)return;P.cl=Array.isArray(P.cl)?P.cl:[];if(P.cl.includes(k))return;if(P.m<d.price){no('돈이 모자라요');return}
+    P.m-=d.price;P.cl.push(k);P.wr=P.wr&&typeof P.wr==='object'?P.wr:{};P.wr[d.cloth]=k;commit([],`👕 ${who} 님이 ${d.n}을(를) 사서 입었어요`);
+  }else if(a==='wear'){
+    const sl=String(v.s),k=String(v.k||'');if(!['s','p','h'].includes(sl))return;if(k){const d=ITEMS[k];if(!d||d.cloth!==sl||!(P.cl||[]).includes(k))return}
+    P.wr=P.wr&&typeof P.wr==='object'?P.wr:{};P.wr[sl]=k;commit([]);
   }else if(a==='sell'){
     const k=String(v.k),n=v.q,p=sellOf(k);if(!p||!Number.isInteger(n)||n<1||n>100000)return;P.m+=p*n;commit([]);
   }else if(a==='mine'){
@@ -2319,7 +2372,7 @@ function frame(){
     if(rmb&&toolK&&!winKind&&CK[toolK].w===1&&CK[toolK].d===1)doPlace(true);
     // 내 위치 알리기
     const pnow=performance.now(),st=[me.x.toFixed(2),me.z.toFixed(2),me.y.toFixed(1),me.ry.toFixed(2),moving?1:0,swingNow?1:0,heldK(),me.hp].join();
-    if((st!==lastSent&&pnow-lastPub>100)||pnow-lastPub>2000){lastPub=pnow;lastSent=st;pub(TP+code+'/all',{t:'pos',id:MYID,n:me.name,c:me.color,f:me.face,x:+me.x.toFixed(2),z:+me.z.toFixed(2),y:+me.y.toFixed(2),ry:+me.ry.toFixed(2),mv:moving?1:0,mi:swingNow?1:0,h:heldK()||'',hp:me.hp})}
+    if((st!==lastSent&&pnow-lastPub>100)||pnow-lastPub>2000){lastPub=pnow;lastSent=st;pub(TP+code+'/all',{t:'pos',id:MYID,n:me.name,c:me.color,f:me.face,w:wearStr(),x:+me.x.toFixed(2),z:+me.z.toFixed(2),y:+me.y.toFixed(2),ry:+me.ry.toFixed(2),mv:moving?1:0,mi:swingNow?1:0,h:heldK()||'',hp:me.hp})}
     // 친구들
     const k=1-Math.exp(-dt*12);
     for(const id in others){const o=others[id];o.x+=(o.tx-o.x)*k;o.z+=(o.tz-o.z)*k;o.y+=((o.ty||0)-o.y)*k;let d=o.tr-o.ry;d=Math.atan2(Math.sin(d),Math.cos(d));o.ry+=d*k;o.av.position.set(o.x,o.y,o.z);o.av.rotation.y=o.ry;animWalk(o.av,o.mv,dt);if(o.mi)swingArm(o.av,dt);spankAnim(o.av)}
@@ -2338,7 +2391,7 @@ function frame(){
   renderer.render(scene,camera);
 }
 frame();
-window.__um={spank,spankFx,aimPlayer,get others(){return others},growSpot,get sleeping(){return sleeping},sleepNow,wakeUp,sleepers,get sleepSt(){return sleepSt},N,growMap,buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
+window.__um={wearStr,mountPv,spank,spankFx,aimPlayer,get others(){return others},growSpot,get sleeping(){return sleeping},sleepNow,wakeUp,sleepers,get sleepSt(){return sleepSt},N,growMap,buff,buffOn,svcOk,renderSvc,openUse,get nearB(){return nearB},homeSpawn,jumpV,nearLight,get quiz(){return quiz},qnIn,qHasQ,qLikes,qaOf,qnRel,qnGossip,giftPts,qnDoor,joy,TOUCH,cookJobs,cookTick,cookTxt,get qnav(){return qnav},aimQNpc,questFor,CROPS,cropStage,drawCrop,get openChestId(){return openChestId},set openChestId(v){openChestId=v},set openQn(v){openQn=v},cook,aimCooker,ITEMS,get food(){return food},set food(v){food=v},MONS,get msim(){return msim},hitN,solidAt,canStep,aimTree,get chop(){return chop},fallers,matOf,get fish(){return fish},updFish,aimWater,castRod,reelIn,FISH,get W(){return W},others,me,CK,send,canPlace,camera,THREE,get inv(){return inv},invAdd,giveMe,setSel,get sel(){return sel},rockObjs,QB,set yaw(v){yaw=v},set pitch(v){pitch=v},get mining(){return mining},aimBlock,aimUse,aimTake,aimMonster,useAction,openWin,closeWin,hurtMe,msim,mons,drops,dropObjs,doorOpen,objs,groundAt,set lmb(v){lmb=v},set rmb(v){rmb=v},attack,get hover(){return hover},get toolK(){return toolK},isNight,monTick};
 </script>
 </body>
 </html>
