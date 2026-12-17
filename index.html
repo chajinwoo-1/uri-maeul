@@ -253,7 +253,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='49';
+const VER='50';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -860,6 +860,11 @@ function canPlaceFine(c,x,z,r,lvl){const [fw,fd]=foot(c,r);if(x<0||z<0||x+fw>NF|
 const isDone=it=>!!CK[it[0]]&&(CK[it[0]].fine||!(it[5]>Date.now()));
 function incomeOf(name){let s=0;if(!W)return 0;for(const id in W.items){const it=W.items[id];if(it[4]===name&&isDone(it))s+=CK[it[0]]?.inc||0}return s}
 const pl=n=>W.pl[n]||(W.pl[n]={m:START_MONEY});
+const lkOf=n=>{const P=W&&W.pl&&W.pl[n],L=P&&P.lk;return L&&typeof L==='object'?L:null};
+// 한 마을에서는 처음 정한 성별·얼굴·색을 바꿀 수 없어요
+function lockLook(){const L=lkOf(me.name);
+  if(L){const ch=L.g!==me.gen||L.f!==me.face||L.c!==me.color;me.gen=L.g;me.face=L.f;me.color=L.c;if(ch)setTimeout(()=>toast('🔒 이 마을에서는 처음 정한 성별·얼굴·색으로 들어가요'),1200)}
+  else send('look',{g:me.gen|0,f:me.face|0,c:me.color})}
 const myMoney=()=>W&&W.pl&&W.pl[me.name]?W.pl[me.name].m:0;
 
 function makeObj(k,r,seed,x,z,scaf){
@@ -1998,6 +2003,7 @@ function pub(topic,d){if(!nets.length)return false;d.m=rid()+rid();const t=JSON.
 function onAll(d){
   if(typeof d.id!=='string'||d.id===MYID)return;const id=d.id.slice(0,20);
   if(d.t==='pos'){
+    {const L=lkOf(String(d.n||'').slice(0,10));if(L){d.c=L.c;d.f=L.f;d.g=L.g}}   // 이 마을에서 처음 정한 모습으로 그려요
     let o=others[id];const name=String(d.n||'').slice(0,10)||'이름 없음',color=/^#[0-9a-f]{6}$/i.test(d.c)?d.c:'#888888';
     const wr=String(d.w||'').slice(0,40);
     const gn=d.g===1?1:0;
@@ -2219,6 +2225,8 @@ function act(id,a,v){
   }else if(a==='order'){
     const c=CK[v.k];if(!isBld(c)||c.noOrder)return;if(P.m<c.p){no('돈이 모자라요');return}if(!matsOk(v.mat,matOf(c.k))){no('재료(원목·돌)가 모자라요');return}P.m-=c.p;commit([]);giveTo(id,'b:'+c.k,1);
     if(id===MYID)toast(`📜 ${c.n} 의뢰서를 받았어요. 손에 들고 지을 곳에 오른쪽 클릭하세요`);
+  }else if(a==='look'){   // 처음 들어온 모습을 이 마을에 저장해요 (한 번만)
+    if(P.lk)return;P.lk={g:v.g===1?1:0,f:clamp(v.f|0,0,3),c:/^#[0-9a-f]{6}$/i.test(v.c)?v.c:'#888888'};commit([]);
   }else if(a==='cloth'){
     const k=String(v.k),d=ITEMS[k];if(!d||!d.cloth)return;P.cl=Array.isArray(P.cl)?P.cl:[];if(P.cl.includes(k))return;if(P.m<d.price){no('돈이 모자라요');return}
     P.m-=d.price;P.cl.push(k);P.wr=P.wr&&typeof P.wr==='object'?P.wr:{};P.wr[d.cloth]=k;commit([],`👕 ${who} 님이 ${d.n}을(를) 사서 입었어요`);
@@ -2332,6 +2340,7 @@ function enterGame(){
   me.x=1;me.z=3;me.y=0;me.hp=MAXHP;dead=false;yaw=Math.PI*.75;pitch=-.1;
   let back=[];if(isHost){back=migrate6();growMap();pl(me.name)}
   rebuildAll();if(isHost){migrate();saveSoon()}loadInv(back);renderHearts();renderHunger();handK='~';renderInv();if(isHost){ensureTown();ensureNpcs();grantHome(me.name,MYID)}
+  lockLook();
   logMsg(isHost?`마을 코드 <b>${code}</b> 를 친구에게 알려 주세요`:'마을에 들어왔어요',true);
   timers.push(setInterval(()=>{const now=Date.now();for(const id in others)if(now-others[id].last>12000)dropOther(id)},3000));
   timers.push(setInterval(buildTick,1000));
