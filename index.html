@@ -253,7 +253,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='50';
+const VER='51';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -2054,8 +2054,12 @@ function respawnTick(){
   if(ops.length)commit(ops);
 }
 function players(){const a=[{id:MYID,x:me.x,z:me.z,y:me.y,hp:me.hp}];for(const id in others){const o=others[id];a.push({id,x:o.tx??o.x,z:o.tz??o.z,y:o.ty||0,hp:o.hp??MAXHP})}return a.filter(p=>p.hp>0)}
-const monBlocked=(x,z,r=.33)=>Math.abs(x)>HALF-1||Math.abs(z)>HALF-1||blockedAt(x,z,0,r);
+// 건물 안(벽 안쪽)인지: 그 건물 id, 밖이면 0
+function insideOf(x,z){const id=itemAt(x,z);if(!id||!CK[W.items[id][0]].enter||!objs[id]||objs[id].userData.scaf)return 0;const h=hallLocal(id,x,z);if(!h)return 0;const [lx,lz,H]=h;return Math.abs(lx)<H.hw+.05&&Math.abs(lz)<H.hd+.05?id:0}
+// 몬스터는 건물 안으로 못 들어가요 (문이 열려 있어도)
+const monBlocked=(x,z,r=.33)=>Math.abs(x)>HALF-1||Math.abs(z)>HALF-1||blockedAt(x,z,0,r)||!!insideOf(x,z);
 // 몬스터와 사람 사이에 벽·닫힌 문이 있으면 못 보고, 못 때려요
+function seeLine2(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/.05);for(let i=1;i<n;i++){const t=i/n;if(solidAt(ax+(bx-ax)*t,az+(bz-az)*t,1.1))return false}return true}   // 가슴 높이로도 한 번 더
 function seeLine(ax,az,bx,bz){const d=Math.hypot(bx-ax,bz-az),n=Math.ceil(d/.06);for(let i=1;i<n;i++){const t=i/n;if(solidAt(ax+(bx-ax)*t,az+(bz-az)*t,.3))return false}return true}
 function spawnOk(x,z){if(Math.abs(x)>HALF-3||Math.abs(z)>HALF-3||itemAt(x,z)||monBlocked(x,z))return false;
   for(let i=0;i<8;i++){const a=i*Math.PI/4;for(const r of [.9,1.6]){const px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;if(monBlocked(px,pz))return false;const id=itemAt(px,pz);if(id&&isBld(CK[W.items[id][0]]))return false}}return true}
@@ -2090,11 +2094,11 @@ function monTick(){
         const s=D.sp*.35;if(tryMove(m,ex*s,ez*s)){m.stuck=0;m.ry=Math.atan2(ex,ez)}else{m.stuck=1;const a=Math.random()*Math.PI*2;m.fx=m.x-Math.sin(a)*3;m.fz=m.z-Math.cos(a)*3;setTimeout(()=>m.stuck=0,600)}}
       else{if(!m.wt||m.wt<now){m.wa=Math.random()*Math.PI*2;m.idle=Math.random()<.5;m.wt=now+2000+Math.random()*4000}if(!m.idle){if(tryMove(m,Math.sin(m.wa)*D.sp*.03,Math.cos(m.wa)*D.sp*.03))m.ry=m.wa;else m.wt=0}}
       continue}
-    let best=null,bd=Infinity;for(const p of ps){if(p.y>1.6)continue;const d=Math.hypot(p.x-m.x,p.z-m.z);const lim=p.id===m.tg?LOSE_R:SEE_R;if(d<lim&&d<bd&&seeLine(m.x,m.z,p.x,p.z)){bd=d;best=p}}
+    let best=null,bd=Infinity;const mIn=insideOf(m.x,m.z);for(const p of ps){if(p.y>1.6||insideOf(p.x,p.z)!==mIn)continue;/* 건물 안에 있으면 밖의 몬스터는 못 때려요 */const d=Math.hypot(p.x-m.x,p.z-m.z);const lim=p.id===m.tg?LOSE_R:SEE_R;if(d<lim&&d<bd&&seeLine(m.x,m.z,p.x,p.z)){bd=d;best=p}}
     if(best&&best.id!==m.tg){m.tg=best.id;m.alert=now}if(!best)m.tg=null;
     if(best){const dx=best.x-m.x,dz=best.z-m.z;m.ry=Math.atan2(dx,dz);
       if(bd>1.05){const s=D.sp*.1;if(!tryMove(m,dx/bd*s,dz/bd*s)){const side=(id.charCodeAt(1)%2?1:-1);tryMove(m,-dz/bd*s*side,dx/bd*s*side)}}
-      if(bd<1.45&&m.cd<=0){m.cd=1.25;if(best.id===MYID)hurtMe(D.dmg,m.x,m.z);else pub(TP+code+'/c/'+best.id,{t:'hurt',d:D.dmg,x:m.x,z:m.z})}}
+      if(bd<1.45&&m.cd<=0&&seeLine(m.x,m.z,best.x,best.z)&&seeLine2(m.x,m.z,best.x,best.z)){m.cd=1.25;if(best.id===MYID)hurtMe(D.dmg,m.x,m.z);else pub(TP+code+'/c/'+best.id,{t:'hurt',d:D.dmg,x:m.x,z:m.z})}}
     else{if(!m.wt||m.wt<now){m.wa=Math.random()*Math.PI*2;m.wt=now+1500+Math.random()*3000}if(tryMove(m,Math.sin(m.wa)*.07,Math.cos(m.wa)*.07))m.ry=m.wa;else m.wt=0}
   }
   if(ch||now-lastMonPub>=200){lastMonPub=now;const a=Object.entries(msim).map(([id,m])=>[id,m.t,+m.x.toFixed(2),+m.z.toFixed(2),+m.ry.toFixed(2),m.hp]);pub(TP+code+'/w',{t:'mons',a});setMons(a)}
