@@ -253,7 +253,7 @@ body.touch.portrait.ingame #rotate{display:flex}
 
 <script type="module">
 import * as THREE from 'three';
-const VER='63';
+const VER='64';
 const N=72, T=2, HALF=N*T/2;            // 칸 72×72, 한 칸 2m (예전엔 48×48)
 const OFF=(N-48)/2;   // 예전 48칸 마을을 가운데에 두는 만큼
 const TICK=5000;                         // 5초마다 수입
@@ -2395,7 +2395,7 @@ function act(id,a,v){
     if(cnt>=3){no(`💬 ${q.nm}: 오늘은 선물을 너무 많이 받았어요. 내일 또 와요!`);giveTo(id,k,1);return}
     const pt=giftPts(hid,k),was=P.qa[hid]|0,now=Math.max(0,Math.min(100,was+pt));P.qa[hid]=now;P.qg[hid]=[day,cnt+1];
     commit([],was<FRIEND&&now>=FRIEND?`💗 ${who} 님과 ${q.nm}이(가) 친구가 됐어요! 이제 집에 놀러 갈 수 있어요`:null);
-    const msg=`💬 ${q.nm}: `+(pt>=12?`와! ${d.n} 정말 좋아해요! 고마워요 (💗 +${pt})`:pt>0?`${d.n}이네요. 고마워요 (💗 +${pt})`:`음… ${d.n}은 별로예요 (💗 ${pt})`);
+    const msg=`💬 ${q.nm}: `+(pt>=12?`와! ${d.n} 정말 좋아해요! 고마워요 (💗 +${now-was} → ${now}/100)`:pt>0?`${d.n}이네요. 고마워요 (💗 +${now-was} → ${now}/100)`:`음… ${d.n}은 별로예요 (💗 ${now-was} → ${now}/100)`);
     if(id===MYID)toast(msg);else pub(TP+code+'/c/'+id,{t:'no',msg});
   }else if(a==='quest'){
     const hid=String(v.h),q=W.qn&&W.qn[hid],k=String(v.k),n=v.q;if(!itemDef(k)||!Number.isInteger(n)||n<1||n>64)return;
